@@ -10,4 +10,4 @@
 - Added LoRA delta hooks on `AWQW4A16Linear` (`add_lora_delta` / `clear_lora_deltas`).
 - Added documentation (README fork notes, Windows wheel build guide, core library update acceptance report) and 24 unit tests.
 
-Release notes: [v1.3.1](https://github.com/ussoewwin/nunchaku/releases/tag/v1.3.1)
+Release notes: [v1.3.1](https://github.com/ussoewwin/nunchaku-unofficial/releases/tag/v1.3.1)

@@ -1,9 +1,9 @@
-# Nunchaku Core Python Library Update Plan (fork ussoewwin/nunchaku, main `d03d4ba`)
+# Nunchaku Core Python Library Update Plan (fork ussoewwin/nunchaku-unofficial, main `d03d4ba`)
 
 Update plan for the Nunchaku core library as a Python library (ComfyUI-Nunchaku plugin is out of scope). Every statement below is tied to a measurement on the actual code and runtime. Statements that were not measured are marked as such.
 
 - **Plan Date**: 2026-12-13 (revision 1), 2026-12-21 (revisions 2 and 3), 2026-12-26 (revision 4: executed state for v1.3.1; target diffusers range is >=0.36 with verified backward compatibility on 0.36 and forward compatibility on 0.43)
-- **Target Repository**: `ussoewwin/nunchaku` (fork of `nunchux-ai/nunchaku`); v1.3.1 implementation history: `0e31e86` (initial P1/P2/P5 + version 1.3.1), `88a8131` (diffusers 0.43.0 forward signatures)
+- **Target Repository**: `ussoewwin/nunchaku-unofficial` (fork of `nunchux-ai/nunchaku`); v1.3.1 implementation history: `0e31e86` (initial P1/P2/P5 + version 1.3.1), `88a8131` (diffusers 0.43.0 forward signatures)
 - **Scope**: Python side of the core library. The ComfyUI-nunchaku plugin is excluded from this plan.
 - **Hard Constraint**: the API surface imported by the plugin and by ComfyUI-QwenImageLoraLoader (QL) stays signature-stable, additive changes only
 - **Value Center**: resolve at the core what downstream monkey patches currently work around, where the root cause is in the core

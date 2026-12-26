@@ -116,15 +116,15 @@ Set `MAX_JOBS=5`. Never downgrade to `MAX_JOBS=1`. `MAX_JOBS=5` finishes the com
 Copy the repository from Windows filesystem into WSL Linux native filesystem to maximize I/O throughput:
 
 ```bash
-mkdir -p /root/nunchaku
+mkdir -p /root/nunchaku-unofficial
 rsync -a --delete \
   --exclude='dist' \
   --exclude='build' \
   --exclude='*.egg-info' \
-  /mnt/d/USERFILES/GitHub/nunchaku/ /root/nunchaku/
+  /mnt/d/USERFILES/GitHub/nunchaku-unofficial/ /root/nunchaku-unofficial/
 
-cd /root/nunchaku
-git config --global --add safe.directory /root/nunchaku
+cd /root/nunchaku-unofficial
+git config --global --add safe.directory /root/nunchaku-unofficial
 ```
 
 Ensure all submodules in `third_party/` are populated:
@@ -140,7 +140,7 @@ Ensure all submodules in `third_party/` are populated:
 
 ### 5.1 Automated Script (`build_linux.sh`)
 
-Place the following script at `/root/nunchaku/build_linux.sh`:
+Place the following script at `/root/nunchaku-unofficial/build_linux.sh`:
 
 ```bash
 #!/bin/bash
@@ -152,7 +152,7 @@ echo "[*] Starting Nunchaku Linux Wheel Build at $(date)"
 
 VENV_PY=/root/fa314/bin/python
 VENV_PIP=/root/fa314/bin/pip
-SRC_DIR=/root/nunchaku
+SRC_DIR=/root/nunchaku-unofficial
 CUDA_DIR=/usr/local/cuda-13.4
 
 # Sync source tree
@@ -161,7 +161,7 @@ rsync -a --delete \
   --exclude='dist' \
   --exclude='build' \
   --exclude='*.egg-info' \
-  /mnt/d/USERFILES/GitHub/nunchaku/ "$SRC_DIR/"
+  /mnt/d/USERFILES/GitHub/nunchaku-unofficial/ "$SRC_DIR/"
 
 cd "$SRC_DIR"
 git config --global --add safe.directory "$SRC_DIR"
@@ -187,8 +187,8 @@ WHL_FILE=$(ls dist/nunchaku-*-linux_x86_64.whl | head -n 1)
 echo "[*] Build successful: $WHL_FILE"
 
 # Copy to delivery destinations
-mkdir -p /mnt/d/USERFILES/GitHub/nunchaku/dist /mnt/d/USERFILES/whl
-cp -f "$WHL_FILE" /mnt/d/USERFILES/GitHub/nunchaku/dist/
+mkdir -p /mnt/d/USERFILES/GitHub/nunchaku-unofficial/dist /mnt/d/USERFILES/whl
+cp -f "$WHL_FILE" /mnt/d/USERFILES/GitHub/nunchaku-unofficial/dist/
 cp -f "$WHL_FILE" /mnt/d/USERFILES/whl/
 cp -f "$WHL_FILE" /mnt/d/
 
@@ -204,8 +204,8 @@ echo "[*] Verification complete at $(date)"
 WSL terminates running background processes if client sessions close. To guarantee uninterrupted execution:
 
 ```bash
-chmod +x /root/nunchaku/build_linux.sh
-systemd-run --unit=nunchaku-linux-build --collect /usr/bin/bash /root/nunchaku/build_linux.sh
+chmod +x /root/nunchaku-unofficial/build_linux.sh
+systemd-run --unit=nunchaku-linux-build --collect /usr/bin/bash /root/nunchaku-unofficial/build_linux.sh
 ```
 
 Monitor progress without blocking:
@@ -273,6 +273,6 @@ CUDA available: True
 
 | Destination | File Path |
 |---|---|
-| Repository dist | `D:\USERFILES\GitHub\nunchaku\dist\nunchaku-1.3.0.dev20261031+cu13.4torch2.15-cp314-cp314-linux_x86_64.whl` |
+| Repository dist | `D:\USERFILES\GitHub\nunchaku-unofficial\dist\nunchaku-1.3.0.dev20261031+cu13.4torch2.15-cp314-cp314-linux_x86_64.whl` |
 | Master WHL Store | `D:\USERFILES\whl\nunchaku-1.3.0.dev20261031+cu13.4torch2.15-cp314-cp314-linux_x86_64.whl` |
 | Drive Root | `D:\nunchaku-1.3.0.dev20261031+cu13.4torch2.15-cp314-cp314-linux_x86_64.whl` |

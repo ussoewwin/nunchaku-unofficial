@@ -24,12 +24,12 @@ fi
 
 $PYTHON_EXE -c "import torch; print('WSL Torch:', torch.__version__, 'CUDA:', torch.version.cuda, 'CXX11 ABI:', torch._C._GLIBCXX_USE_CXX11_ABI)"
 
-# Step 2: Sync Nunchaku source to /root/nunchaku
-echo "[*] Syncing source code to /root/nunchaku..."
-mkdir -p /root/nunchaku
-tar -C /mnt/d/USERFILES/GitHub/nunchaku -cf - --exclude=./dist --exclude=./build . | tar -C /root/nunchaku -xf -
-cd /root/nunchaku
-git config --global --add safe.directory /root/nunchaku
+# Step 2: Sync Nunchaku source to /root/nunchaku-unofficial
+echo "[*] Syncing source code to /root/nunchaku-unofficial..."
+mkdir -p /root/nunchaku-unofficial
+tar -C /mnt/d/USERFILES/GitHub/nunchaku-unofficial -cf - --exclude=./dist --exclude=./build . | tar -C /root/nunchaku-unofficial -xf -
+cd /root/nunchaku-unofficial
+git config --global --add safe.directory /root/nunchaku-unofficial
 
 # Step 3: Configure build environment
 export PATH=/usr/local/cuda-13.4/bin:/root/fa314/bin:/root/.local/bin:$PATH
@@ -51,12 +51,12 @@ $PYTHON_EXE setup.py bdist_wheel --dist-dir dist
 
 # Step 5: Copy wheel to Windows destinations and local dist
 echo "[*] Copying Linux wheels to Windows..."
-mkdir -p /mnt/d/USERFILES/GitHub/nunchaku/dist /mnt/d/USERFILES/whl /mnt/d/ /home/ussoewwin/nunchaku/dist
-cp -f dist/*.whl /mnt/d/USERFILES/GitHub/nunchaku/dist/
+mkdir -p /mnt/d/USERFILES/GitHub/nunchaku-unofficial/dist /mnt/d/USERFILES/whl /mnt/d/ /home/ussoewwin/nunchaku-unofficial/dist
+cp -f dist/*.whl /mnt/d/USERFILES/GitHub/nunchaku-unofficial/dist/
 cp -f dist/*.whl /mnt/d/USERFILES/whl/
 cp -f dist/*.whl /mnt/d/
-cp -f dist/*.whl /home/ussoewwin/nunchaku/dist/
-chmod -R 777 /home/ussoewwin/nunchaku/dist
+cp -f dist/*.whl /home/ussoewwin/nunchaku-unofficial/dist/
+chmod -R 777 /home/ussoewwin/nunchaku-unofficial/dist
 
 # Step 6: Verify wheel in WSL
 echo "[*] Verifying wheel installation in WSL..."
