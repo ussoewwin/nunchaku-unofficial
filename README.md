@@ -11,6 +11,10 @@
   <a href=https://deepwiki.com/nunchux-ai/nunchaku target="_blank"><img src=https://deepwiki.com/badge.svg height=22px></a>
 </div>
 
+> **This repository is an unofficial fork of [nunchux-ai/nunchaku](https://github.com/nunchux-ai/nunchaku).** The upstream repository has not been updated for nearly a year, and its development is unlikely to resume. To keep nunchaku compatible with the latest ComfyUI environment (current PyTorch, CUDA, diffusers, and Python versions), this fork continues active development maintained by [@ussoewwin](https://github.com/ussoewwin), and prebuilt wheels will be published with each release.
+>
+> For the fork's changes and release notes, see the [Changelog](md/changelog.md).
+
 **Nunchaku** is a high-performance inference engine optimized for 4-bit neural networks, as introduced in our paper [SVDQuant](http://arxiv.org/abs/2411.05007). For the underlying quantization library, check out [DeepCompressor](https://github.com/nunchux-ai/deepcompressor).
 
 Join our user groups on [**Discord**](https://discord.gg/Wk6PnwX9Sm) and [**WeChat**](https://huggingface.co/datasets/nunchaku-ai/cdn/resolve/main/nunchaku/assets/wechat.jpg) to engage in discussions with the community! More details can be found [here](https://github.com/nunchux-ai/nunchaku/issues/149). If you have any questions, run into issues, or are interested in contributing, don’t hesitate to reach out!
