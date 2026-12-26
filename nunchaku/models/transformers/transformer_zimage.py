@@ -340,9 +340,13 @@ class NunchakuZImageTransformer2DModel(ZImageTransformer2DModel, NunchakuModelLo
         x: List[torch.Tensor],
         t,
         cap_feats: List[torch.Tensor],
+        return_dict: bool = True,
+        controlnet_block_samples=None,
+        siglip_feats=None,
+        image_noise_mask=None,
         patch_size=2,
         f_patch_size=1,
-        return_dict: bool = True,
+        joint_attention_kwargs=None,
     ):
         """
         Adapted from diffusers.models.transformers.transformer_z_image.ZImageTransformer2DModel#forward
@@ -351,8 +355,25 @@ class NunchakuZImageTransformer2DModel(ZImageTransformer2DModel, NunchakuModelLo
         """
         rope_hook = NunchakuZImageRopeHook()
         self.register_rope_hook(rope_hook)
+        super_kwargs = {}
+        if controlnet_block_samples is not None:
+            super_kwargs["controlnet_block_samples"] = controlnet_block_samples
+        if siglip_feats is not None:
+            super_kwargs["siglip_feats"] = siglip_feats
+        if image_noise_mask is not None:
+            super_kwargs["image_noise_mask"] = image_noise_mask
+        if joint_attention_kwargs is not None:
+            super_kwargs["joint_attention_kwargs"] = joint_attention_kwargs
         try:
-            return super().forward(x, t, cap_feats, patch_size, f_patch_size, return_dict)
+            return super().forward(
+                x,
+                t,
+                cap_feats,
+                patch_size=patch_size,
+                f_patch_size=f_patch_size,
+                return_dict=return_dict,
+                **super_kwargs,
+            )
         finally:
             self.unregister_rope_hook()
             del rope_hook

@@ -207,3 +207,17 @@ ZImageFeedForward = _resolve(
     "diffusers.models",
     "diffusers",
 )
+
+try:
+    compute_text_seq_len_from_mask = _resolve(
+        "compute_text_seq_len_from_mask",
+        "diffusers.models.transformers.transformer_qwenimage",
+        "diffusers.models.transformers",
+        "diffusers.models",
+        "diffusers",
+    )
+except ImportError:
+
+    def compute_text_seq_len_from_mask(encoder_hidden_states, encoder_hidden_states_mask):
+        """Fallback for diffusers versions without the helper."""
+        return encoder_hidden_states.shape[1], encoder_hidden_states_mask, encoder_hidden_states_mask

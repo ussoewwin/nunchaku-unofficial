@@ -50,3 +50,13 @@ python -B -m unittest discover -s tests/unit -t .
 ```
 
 Import probe: imported the 29-module list defined in `tests/unit/test_compat_imports.py` with the repository root on `sys.path`.
+
+## 4. diffusers 0.43.0 compatibility fix (2026-12-26)
+
+- `NunchakuZImageTransformer2DModel.forward` now matches the diffusers 0.43.0 `ZImageTransformer2DModel.forward` signature (`joint_attention_kwargs`, `controlnet_block_samples`, `siglip_feats`, `image_noise_mask`) and calls `super().forward` with keyword arguments.
+- `NunchakuQwenImageTransformer2DModel.forward` now accepts `additional_t_cond`, normalizes the text mask with `compute_text_seq_len_from_mask`, and calls `pos_embed(..., max_txt_seq_len=text_seq_len, ...)`.
+- Direct GPU smoke with existing local nunchaku models under diffusers 0.43.0 (no downloads):
+  - Z-Image: `svdq-fp4_r128-z-image-turbo.safetensors` loaded on CUDA; `forward(x, t, cap_feats, joint_attention_kwargs=None, return_dict=False)` returned `(16, 1, 128, 128)`, finite `True`; load+forward 21.3 s, GPU max 4.45 GB.
+  - QwenImage: `nunchaku_qwen_image_2512_best_quality_fp4.safetensors` loaded on CPU with `set_offload(True, use_pin_memory=False)`; forward with 256 image tokens / 16 text tokens returned finite `(1, 256, 64)`; 18.2 s, GPU max 0.79 GB.
+  - FLUX: `svdq-fp4_r32-flux.1-dev.safetensors` loaded on CUDA; forward returned finite `(1, 16, 64)`; load 28.8 s, GPU max 0.12 GB.
+- Unit tests: 16 tests, OK (0.927 s). Signature comparison against diffusers 0.43.0: all model classes now report no missing base-forward parameters.

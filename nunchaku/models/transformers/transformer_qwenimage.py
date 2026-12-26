@@ -19,6 +19,7 @@ from ..._compat import (
     QwenImageTransformer2DModel,
     QwenImageTransformerBlock,
     Transformer2DModelOutput,
+    compute_text_seq_len_from_mask,
     logging as diffusers_logging,
 )
 from ...utils import get_precision
@@ -457,11 +458,12 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
         encoder_hidden_states_mask: torch.Tensor = None,
         timestep: torch.LongTensor = None,
         img_shapes: Optional[List[Tuple[int, int, int]]] = None,
-        txt_seq_lens: Optional[List[int]] = None,
         guidance: torch.Tensor = None,
         attention_kwargs: Optional[Dict[str, Any]] = None,
         controlnet_block_samples=None,
+        additional_t_cond=None,
         return_dict: bool = True,
+        txt_seq_lens: Optional[List[int]] = None,
     ) -> Union[torch.Tensor, Transformer2DModelOutput]:
         """
         Forward pass for the Nunchaku QwenImage transformer model with ControlNet support.
@@ -505,16 +507,22 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
         encoder_hidden_states = self.txt_norm(encoder_hidden_states)
         encoder_hidden_states = self.txt_in(encoder_hidden_states)
 
+        text_seq_len, _, encoder_hidden_states_mask = compute_text_seq_len_from_mask(
+            encoder_hidden_states, encoder_hidden_states_mask
+        )
+
         if guidance is not None:
             guidance = guidance.to(hidden_states.dtype) * 1000
 
-        temb = (
-            self.time_text_embed(timestep, hidden_states)
-            if guidance is None
-            else self.time_text_embed(timestep, guidance, hidden_states)
-        )
+        if guidance is None:
+            if additional_t_cond is None:
+                temb = self.time_text_embed(timestep, hidden_states)
+            else:
+                temb = self.time_text_embed(timestep, hidden_states, additional_t_cond)
+        else:
+            temb = self.time_text_embed(timestep, guidance, hidden_states)
 
-        image_rotary_emb = self.pos_embed(img_shapes, txt_seq_lens, device=hidden_states.device)
+        image_rotary_emb = self.pos_embed(img_shapes, max_txt_seq_len=text_seq_len, device=hidden_states.device)
 
         compute_stream = torch.cuda.current_stream()
         if self.offload:
