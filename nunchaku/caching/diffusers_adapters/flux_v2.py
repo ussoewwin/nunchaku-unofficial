@@ -4,10 +4,9 @@ V2 caching implementation using a separate forward function.
 
 import functools
 
-from diffusers import DiffusionPipeline
-
 from nunchaku.models.transformers.transformer_flux_v2 import NunchakuFluxTransformer2DModelV2
 
+from ..._compat import DiffusionPipeline
 from ..fbcache import cache_context, create_cache_context
 from ..utils_v2 import cached_forward_v2
 

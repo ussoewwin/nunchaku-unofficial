@@ -47,13 +47,16 @@ from typing import Any, Callable, Optional, Union
 
 import numpy as np
 import torch
-from diffusers.models.modeling_outputs import Transformer2DModelOutput
-from diffusers.models.transformers.transformer_flux import FluxTransformer2DModel
-from diffusers.utils import logging
-from diffusers.utils.constants import USE_PEFT_BACKEND
-from diffusers.utils.import_utils import is_torch_version
-from diffusers.utils.peft_utils import scale_lora_layers, unscale_lora_layers
 
+from .._compat import (
+    USE_PEFT_BACKEND,
+    FluxTransformer2DModel,
+    Transformer2DModelOutput,
+    is_torch_version,
+    logging,
+    scale_lora_layers,
+    unscale_lora_layers,
+)
 from ..models.transformers import NunchakuFluxTransformer2dModel
 
 logger = logging.get_logger(__name__)  # pylint: disable=invalid-name

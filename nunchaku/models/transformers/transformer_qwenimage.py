@@ -11,16 +11,16 @@ from warnings import warn
 
 import numpy as np
 import torch
-from diffusers.models.attention_processor import Attention
-from diffusers.models.modeling_outputs import Transformer2DModelOutput
-from diffusers.models.transformers.transformer_qwenimage import (
+from huggingface_hub import utils
+
+from ..._compat import (
+    Attention,
     QwenEmbedRope,
     QwenImageTransformer2DModel,
     QwenImageTransformerBlock,
+    Transformer2DModelOutput,
+    logging as diffusers_logging,
 )
-from diffusers.utils import logging as diffusers_logging
-from huggingface_hub import utils
-
 from ...utils import get_precision
 from ..attention import NunchakuBaseAttention, NunchakuFeedForward
 from ..attention_processors.qwenimage import NunchakuQwenImageNaiveFA2Processor

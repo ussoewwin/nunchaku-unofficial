@@ -3,11 +3,11 @@ High-performance fused operators for quantized neural network inference.
 """
 
 import torch
-from diffusers.models.normalization import RMSNorm as DiffUsersRMSNorm
 from torch.nn import RMSNorm
 
 from nunchaku.models.linear import SVDQW4A4Linear
 
+from .._compat import RMSNorm as DiffUsersRMSNorm
 from ..utils import ceil_divide
 from .gemm import svdq_gemm_w4a4_cuda
 

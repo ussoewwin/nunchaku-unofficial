@@ -25,8 +25,8 @@ when input changes are minimal. Supports Flux V2 architecture with double FB cac
 from typing import Any, Dict, Optional, Union
 
 import torch
-from diffusers.models.modeling_outputs import Transformer2DModelOutput
 
+from .._compat import Transformer2DModelOutput
 from ..models.embeddings import pack_rotemb
 from ..utils import pad_tensor
 from .fbcache import check_and_apply_cache

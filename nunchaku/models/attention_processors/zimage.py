@@ -5,8 +5,8 @@ Attention processor implementations for :class:`~nunchaku.models.transformers.tr
 from typing import Optional
 
 import torch
-from diffusers.models.attention_dispatch import dispatch_attention_fn
-from diffusers.models.transformers.transformer_z_image import ZSingleStreamAttnProcessor
+
+from ..._compat import ZSingleStreamAttnProcessor, dispatch_attention_fn
 
 
 class NunchakuZSingleStreamAttnProcessor(ZSingleStreamAttnProcessor):

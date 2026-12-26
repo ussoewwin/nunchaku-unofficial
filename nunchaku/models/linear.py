@@ -149,13 +149,27 @@ class SVDQW4A4Linear(nn.Module):
         SVDQW4A4Linear
         """
         in_features = kwargs.pop("in_features", linear.in_features)
-        torch_dtype = kwargs.pop("torch_dtype", linear.weight.dtype)
+        if "torch_dtype" in kwargs:
+            torch_dtype = kwargs.pop("torch_dtype")
+        elif linear.weight is not None:
+            torch_dtype = linear.weight.dtype
+        else:
+            raise TypeError(
+                "SVDQW4A4Linear.from_linear: linear.weight is None; pass torch_dtype= "
+                "(ComfyUI lazy Linear before state dict load)."
+            )
+        if "device" in kwargs:
+            device = kwargs.pop("device")
+        elif linear.weight is not None:
+            device = linear.weight.device
+        else:
+            device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         return cls(
             in_features=in_features,
             out_features=linear.out_features,
             bias=linear.bias is not None,
             torch_dtype=torch_dtype,
-            device=linear.weight.device,
+            device=device,
             **kwargs,
         )
 

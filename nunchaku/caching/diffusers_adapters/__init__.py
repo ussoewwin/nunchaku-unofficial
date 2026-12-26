@@ -2,7 +2,7 @@
 Pipeline adapters for first-block caching in Nunchaku models.
 """
 
-from diffusers import DiffusionPipeline
+from ..._compat import DiffusionPipeline
 
 
 def apply_cache_on_pipe(pipe: DiffusionPipeline, *args, **kwargs):

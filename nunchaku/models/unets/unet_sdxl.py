@@ -9,22 +9,23 @@ from typing import Any, Dict, Optional
 
 import torch
 import torch.nn.functional as F
-from diffusers.models.attention import BasicTransformerBlock, FeedForward
-from diffusers.models.attention_processor import Attention
-from diffusers.models.unets.unet_2d_blocks import (
-    CrossAttnDownBlock2D,
-    CrossAttnUpBlock2D,
-    DownBlock2D,
-    Transformer2DModel,
-    UNetMidBlock2DCrossAttn,
-    UpBlock2D,
-)
-from diffusers.models.unets.unet_2d_condition import UNet2DConditionModel
 from huggingface_hub import utils
 from torch import nn
 
 from nunchaku.utils import get_precision
 
+from ..._compat import (
+    Attention,
+    BasicTransformerBlock,
+    CrossAttnDownBlock2D,
+    CrossAttnUpBlock2D,
+    DownBlock2D,
+    FeedForward,
+    Transformer2DModel,
+    UNet2DConditionModel,
+    UNetMidBlock2DCrossAttn,
+    UpBlock2D,
+)
 from ..attention import NunchakuBaseAttention, _patch_linear
 from ..attention_processors.sdxl import NunchakuSDXLFA2Processor
 from ..linear import SVDQW4A4Linear

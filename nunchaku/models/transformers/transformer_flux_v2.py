@@ -8,16 +8,16 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 
 import torch
-from diffusers.models.modeling_outputs import Transformer2DModelOutput
-from diffusers.models.transformers.transformer_flux import (
+from huggingface_hub import utils
+from torch.nn import GELU
+
+from ..._compat import (
     FluxAttention,
     FluxSingleTransformerBlock,
     FluxTransformer2DModel,
     FluxTransformerBlock,
+    Transformer2DModelOutput,
 )
-from huggingface_hub import utils
-from torch.nn import GELU
-
 from ...ops.fused import fused_gelu_mlp
 from ...utils import get_precision, pad_tensor
 from ..attention import NunchakuBaseAttention, NunchakuFeedForward

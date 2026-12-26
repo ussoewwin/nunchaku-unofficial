@@ -8,10 +8,9 @@ import logging
 import os
 
 import torch
-from diffusers.loaders import FluxLoraLoaderMixin
-from diffusers.utils.state_dict_utils import convert_unet_state_dict_to_peft
 from safetensors.torch import save_file
 
+from ..._compat import FluxLoraLoaderMixin, convert_unet_state_dict_to_peft
 from ...utils import load_state_dict_in_safetensors
 
 # Get log level from environment variable (default to INFO)

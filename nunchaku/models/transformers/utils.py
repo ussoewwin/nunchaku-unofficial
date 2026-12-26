@@ -8,10 +8,10 @@ import os
 from pathlib import Path
 
 import torch
-from diffusers import __version__
 from huggingface_hub import constants, hf_hub_download
 from torch import nn
 
+from ..._compat import __version__
 from ...utils import load_state_dict_in_safetensors
 from ..linear import SVDQW4A4Linear
 

@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Optional
 
 import torch
-from diffusers import SanaTransformer2DModel
 from huggingface_hub import utils
 from safetensors.torch import load_file
 from torch import nn
@@ -16,6 +15,7 @@ from torch.nn import functional as F
 
 from ..._C import QuantizedSanaModel
 from ..._C import utils as cutils
+from ..._compat import SanaTransformer2DModel
 from ...utils import get_precision
 from .utils import NunchakuModelLoaderMixin
 

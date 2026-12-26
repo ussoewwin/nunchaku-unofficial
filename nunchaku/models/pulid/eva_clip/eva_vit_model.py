@@ -25,14 +25,6 @@ if os.getenv("ENV_TYPE") == "deepspeed":
 else:
     from torch.utils.checkpoint import checkpoint
 
-try:
-    import xformers  # noqa: F401
-    import xformers.ops as xops
-
-    XFORMERS_IS_AVAILBLE = True
-except ImportError:
-    XFORMERS_IS_AVAILBLE = False
-
 
 class DropPath(nn.Module):
     """Drop paths (Stochastic Depth) per sample  (when applied in main path of residual blocks)."""
@@ -224,18 +216,14 @@ class Attention(nn.Module):
             k = torch.cat((k[:, :, :1, :], ro_k_t), -2).type_as(v)
 
         if self.xattn:
-            q = q.permute(0, 2, 1, 3)  # B, num_heads, N, C -> B, N, num_heads, C
-            k = k.permute(0, 2, 1, 3)
-            v = v.permute(0, 2, 1, 3)
-
-            x = xops.memory_efficient_attention(
+            x = F.scaled_dot_product_attention(
                 q,
                 k,
                 v,
-                p=self.xattn_drop,
+                dropout_p=self.xattn_drop,
                 scale=self.scale,
             )
-            x = x.reshape(B, N, -1)
+            x = x.transpose(1, 2).reshape(B, N, -1)
             x = self.inner_attn_ln(x)
             x = self.proj(x)
             x = self.proj_drop(x)
@@ -448,9 +436,6 @@ class EVAVisionTransformer(nn.Module):
         subln=False,
     ):
         super().__init__()
-
-        if not XFORMERS_IS_AVAILBLE:
-            xattn = False
 
         self.image_size = img_size
         self.num_classes = num_classes

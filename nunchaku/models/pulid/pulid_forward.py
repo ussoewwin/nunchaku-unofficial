@@ -10,7 +10,8 @@ import logging
 from typing import Any, Dict, Optional, Union
 
 import torch
-from diffusers.models.modeling_outputs import Transformer2DModelOutput
+
+from ..._compat import Transformer2DModelOutput
 
 logger = logging.getLogger(__name__)
 

@@ -4,10 +4,11 @@ Nunchaku uses pytest as its testing framework.
 
 ## Setting Up Test Environments
 
-After installing `nunchaku` as described in the [README](../README.md#installation), you can install the test dependencies with:
+After installing `nunchaku` as described in the [README](../README.md#installation), you can install the test dependencies from the optional dependency groups in `pyproject.toml`:
 
 ```shell
-pip install -r tests/requirements.txt
+pip install -e ".[ci]"   # pinned CI test environment
+pip install -e ".[dev]"  # unpinned development environment
 ```
 
 ## Running the Tests

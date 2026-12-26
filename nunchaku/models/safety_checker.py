@@ -4,7 +4,8 @@ defined safety policies using a large language model. Only used deploying online
 """
 
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+
+from .._compat import AutoModelForCausalLM, AutoTokenizer
 
 #: Template for the safety check prompt.
 safety_check_template = """You are a policy expert trying to help determine whether a user

@@ -14,8 +14,8 @@ The generated image will be saved as ``flux.1-schnell.png`` in the current direc
 """
 
 import torch
-from diffusers import FluxPipeline
 
+from nunchaku._compat import FluxPipeline
 from nunchaku.models.transformers.transformer_flux import NunchakuFluxTransformer2dModel
 from nunchaku.utils import get_precision, is_turing
 

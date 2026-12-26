@@ -9,9 +9,9 @@ conditioning for generative models.
 import functools
 import unittest
 
-from diffusers import DiffusionPipeline, FluxTransformer2DModel
 from torch import nn
 
+from ...._compat import DiffusionPipeline, FluxTransformer2DModel
 from ....caching.fbcache import cache_context, create_cache_context
 from ...ip_adapter import utils
 from ...ip_adapter.utils import undo_all_mods_on_transformer

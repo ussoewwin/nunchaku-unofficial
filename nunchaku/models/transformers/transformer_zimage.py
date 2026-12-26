@@ -9,15 +9,18 @@ from typing import List, Optional
 
 import torch
 import torch.nn as nn
-from diffusers.models.attention import FeedForward
-from diffusers.models.attention_processor import Attention
-from diffusers.models.normalization import RMSNorm
-from diffusers.models.transformers.transformer_z_image import FeedForward as ZImageFeedForward
-from diffusers.models.transformers.transformer_z_image import ZImageTransformer2DModel, ZImageTransformerBlock
 from huggingface_hub import utils
 
 from nunchaku.models.unets.unet_sdxl import NunchakuSDXLFeedForward
 
+from ..._compat import (
+    Attention,
+    FeedForward,
+    RMSNorm,
+    ZImageFeedForward,
+    ZImageTransformer2DModel,
+    ZImageTransformerBlock,
+)
 from ...ops.gemm import svdq_gemm_w4a4_cuda
 from ...ops.quantize import svdq_quantize_w4a4_act_fuse_lora_cuda
 from ...utils import get_precision, pad_tensor

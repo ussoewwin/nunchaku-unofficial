@@ -26,11 +26,6 @@ if os.getenv("ENV_TYPE") == "deepspeed":
 else:
     from torch.utils.checkpoint import checkpoint
 
-try:
-    import xformers.ops as xops
-except ImportError:
-    xops = None
-
 
 class LayerNorm(nn.LayerNorm):
     """Subclass torch's LayerNorm (with cast back to input dtype)."""
@@ -150,18 +145,19 @@ class Attention(nn.Module):
         L, N, C = x.shape
         q, k, v = F.linear(x, self.in_proj_weight, self.in_proj_bias).chunk(3, dim=-1)
         if self.xattn:
-            q = q.contiguous().view(L, N, self.num_heads, -1).transpose(0, 1)
-            k = k.contiguous().view(L, N, self.num_heads, -1).transpose(0, 1)
-            v = v.contiguous().view(L, N, self.num_heads, -1).transpose(0, 1)
+            q = q.contiguous().view(L, N, self.num_heads, -1).transpose(0, 1).transpose(1, 2)
+            k = k.contiguous().view(L, N, self.num_heads, -1).transpose(0, 1).transpose(1, 2)
+            v = v.contiguous().view(L, N, self.num_heads, -1).transpose(0, 1).transpose(1, 2)
 
-            x = xops.memory_efficient_attention(
+            x = F.scaled_dot_product_attention(
                 q,
                 k,
                 v,
-                p=self.xattn_drop,
+                dropout_p=self.xattn_drop,
+                is_causal=attn_mask is not None,
                 scale=self.scale if self.logit_scale is None else None,
-                attn_bias=xops.LowerTriangularMask() if attn_mask is not None else None,
             )
+            x = x.transpose(1, 2)
         else:
             q = q.contiguous().view(L, N * self.num_heads, -1).transpose(0, 1)
             k = k.contiguous().view(L, N * self.num_heads, -1).transpose(0, 1)

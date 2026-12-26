@@ -12,9 +12,9 @@ Caching is context-managed and only active within a cache context.
 import functools
 import unittest
 
-from diffusers import DiffusionPipeline, FluxTransformer2DModel
 from torch import nn
 
+from ..._compat import DiffusionPipeline, FluxTransformer2DModel
 from ...caching import utils
 from ..fbcache import cache_context, create_cache_context, get_current_cache_context
 

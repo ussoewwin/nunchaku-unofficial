@@ -5,7 +5,7 @@ This module provides utilities to apply IP-Adapter modifications to compatible
 Diffusers pipelines, such as Flux and PuLID pipelines.
 """
 
-from diffusers import DiffusionPipeline
+from ...._compat import DiffusionPipeline
 
 
 def apply_IPA_on_pipe(pipe: DiffusionPipeline, *args, **kwargs):

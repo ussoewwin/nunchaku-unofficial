@@ -5,8 +5,8 @@ Quantized normalization layers for efficient inference.
 from typing import Optional, Tuple
 
 import torch
-from diffusers.models.normalization import AdaLayerNormZero, AdaLayerNormZeroSingle
 
+from .._compat import AdaLayerNormZero, AdaLayerNormZeroSingle
 from .linear import AWQW4A16Linear
 
 

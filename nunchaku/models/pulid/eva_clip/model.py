@@ -25,11 +25,6 @@ try:
 except ImportError:
     FusedLayerNorm = LayerNorm
 
-try:
-    import xformers.ops as xops
-except ImportError:
-    xops = None
-
 
 @dataclass
 class CLIPVisionCfg:

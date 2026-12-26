@@ -10,8 +10,7 @@ import torch.nn as nn
 from torch import TensorType
 
 try:
-    import transformers
-    from transformers import AutoConfig, AutoModel, AutoModelForMaskedLM, AutoTokenizer, PretrainedConfig
+    from ...._compat import AutoConfig, AutoModel, AutoModelForMaskedLM, AutoTokenizer, PretrainedConfig, transformers
 except ImportError:
     transformers = None
 

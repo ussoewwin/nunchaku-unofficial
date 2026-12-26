@@ -13,8 +13,8 @@ import functools
 import unittest
 
 import torch
-from diffusers import DiffusionPipeline, SanaTransformer2DModel
 
+from ..._compat import DiffusionPipeline, SanaTransformer2DModel
 from ...caching import utils
 
 

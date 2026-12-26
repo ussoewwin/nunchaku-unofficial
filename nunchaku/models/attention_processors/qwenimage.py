@@ -5,8 +5,8 @@ Attention processors for :class:`~nunchaku.models.transformers.transformer_qweni
 from typing import Optional, Tuple
 
 import torch
-from diffusers.models.attention_dispatch import dispatch_attention_fn
-from diffusers.models.transformers.transformer_qwenimage import apply_rotary_emb_qwen
+
+from ..._compat import apply_rotary_emb_qwen, dispatch_attention_fn
 
 
 class NunchakuQwenImageNaiveFA2Processor:

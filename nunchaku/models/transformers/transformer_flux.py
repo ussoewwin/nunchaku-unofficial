@@ -8,11 +8,7 @@ import os
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Union
 
-import diffusers
 import torch
-from diffusers import FluxTransformer2DModel
-from diffusers.configuration_utils import register_to_config
-from diffusers.models.modeling_outputs import Transformer2DModelOutput
 from huggingface_hub import utils
 from packaging.version import Version
 from safetensors.torch import load_file
@@ -20,6 +16,7 @@ from torch import nn
 
 from ..._C import QuantizedFluxModel
 from ..._C import utils as cutils
+from ..._compat import FluxTransformer2DModel, Transformer2DModelOutput, diffusers, register_to_config
 from ...lora.flux.nunchaku_converter import fuse_vectors, to_nunchaku
 from ...lora.flux.utils import is_nunchaku_format
 from ...utils import check_hardware_compatibility, get_precision, load_state_dict_in_safetensors, pad_tensor

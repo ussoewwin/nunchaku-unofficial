@@ -3,10 +3,9 @@ Nunchaku quantized attention-related modules.
 """
 
 import torch
-from diffusers.models.activations import GELU
-from diffusers.models.attention import FeedForward
 from torch import nn
 
+from .._compat import GELU, FeedForward
 from ..ops.fused import fused_gelu_mlp
 from .linear import SVDQW4A4Linear
 

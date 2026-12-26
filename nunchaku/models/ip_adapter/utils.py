@@ -9,13 +9,13 @@ weight loading, and image embedding support.
 import cv2
 import torch
 import torch.nn.functional as F
-from diffusers import FluxTransformer2DModel
 from huggingface_hub import hf_hub_download
 from safetensors import safe_open
 from torch import nn
 
 from nunchaku.caching.utils import FluxCachedTransformerBlocks, check_and_apply_cache
 
+from ..._compat import FluxTransformer2DModel
 from ...utils import pad_tensor
 
 num_transformer_blocks = 19  # FIXME

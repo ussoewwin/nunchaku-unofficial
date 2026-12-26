@@ -2,10 +2,11 @@
 Embedding layers for Nunchaku.
 """
 
-import diffusers
 import torch
 from packaging.version import Version
 from torch import nn
+
+from .._compat import diffusers
 
 
 def rope(pos: torch.Tensor, dim: int, theta: int) -> torch.Tensor:

@@ -74,6 +74,16 @@ https://github.com/user-attachments/assets/fdd4ab68-6489-4c65-8768-259bd866e8f8
 
 ![efficiency](https://huggingface.co/datasets/nunchaku-ai/cdn/resolve/main/nunchaku/assets/efficiency.jpg)SVDQuant reduces the 12B FLUX.1 model size by 3.6× and cuts the 16-bit model's memory usage by 3.5×. With Nunchaku, our INT4 model runs 3.0× faster than the NF4 W4A16 baseline on both desktop and laptop NVIDIA RTX 4090 GPUs. Notably, on the laptop 4090, it achieves a total 10.1× speedup by eliminating CPU offloading. Our NVFP4 model is also 3.1× faster than both BF16 and NF4 on the RTX 5090 GPU.
 
+## Fork Notes
+
+This repository (`ussoewwin/nunchaku`) is a fork of [`nunchux-ai/nunchaku`](https://github.com/nunchux-ai/nunchaku). Fork-specific additions:
+
+- PyTorch 2.15.0+cu134 and Python 3.14 support for 8 GPU generations (`sm_75`, `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100`, `sm_120a`, `sm_121a`).
+- Linux wheel build guide and automated build script: [`md/LINUX_WHEEL_BUILD_cu134_torch2.15.0_2026-10-31.md`](md/LINUX_WHEEL_BUILD_cu134_torch2.15.0_2026-10-31.md).
+- Windows wheel build record: [`md/WINDOWS_WHEEL_BUILD_cu134_torch2.15.0_2026-12-26.md`](md/WINDOWS_WHEEL_BUILD_cu134_torch2.15.0_2026-12-26.md).
+- Core Python library update plan and acceptance record: [`md/CORE_PYLIB_UPDATE_PLAN_2026-12-13.md`](md/CORE_PYLIB_UPDATE_PLAN_2026-12-13.md), [`md/CORE_PYLIB_UPDATE_ACCEPTANCE_2026-12-26.md`](md/CORE_PYLIB_UPDATE_ACCEPTANCE_2026-12-26.md).
+- Fork-only commits (through `2bd7990`): `8267dbb` (PyTorch 2.15.0+cu134 / Python 3.14 / 8 GPU generations), `2e883ba` (merge of the upstream docs fix), `bb2d8b3` (Linux wheel build guide and script), `d03d4ba` and `2bd7990` (core library update plan revisions).
+
 ## Getting Started
 
 - [Installation Guide](https://nunchaku.tech/docs/nunchaku/installation/installation.html)
