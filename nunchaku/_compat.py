@@ -14,6 +14,7 @@ import importlib
 from typing import Any
 
 import diffusers
+import torch
 import transformers
 
 __version__ = diffusers.__version__
@@ -219,5 +220,65 @@ try:
 except ImportError:
 
     def compute_text_seq_len_from_mask(encoder_hidden_states, encoder_hidden_states_mask):
-        """Fallback for diffusers versions without the helper."""
-        return encoder_hidden_states.shape[1], encoder_hidden_states_mask, encoder_hidden_states_mask
+        """Fallback for diffusers versions without the helper (returns (seq_len, per_sample_len, mask))."""
+        text_seq_len = encoder_hidden_states.shape[1]
+        if encoder_hidden_states_mask is None:
+            return text_seq_len, None, None
+        if encoder_hidden_states_mask.dtype != torch.bool:
+            encoder_hidden_states_mask = encoder_hidden_states_mask.to(torch.bool)
+        position_ids = torch.arange(text_seq_len, device=encoder_hidden_states.device, dtype=torch.long)
+        active_positions = torch.where(encoder_hidden_states_mask, position_ids, position_ids.new_zeros(()))
+        has_active = encoder_hidden_states_mask.any(dim=1)
+        per_sample_len = torch.where(
+            has_active,
+            active_positions.max(dim=1).values + 1,
+            torch.as_tensor(text_seq_len, device=encoder_hidden_states.device),
+        )
+        return text_seq_len, per_sample_len, encoder_hidden_states_mask
+
+try:
+    apply_lora_scale = _resolve(
+        "apply_lora_scale",
+        "diffusers.utils.peft_utils",
+        "diffusers.utils",
+        "diffusers",
+    )
+except ImportError:
+    import functools
+
+    def apply_lora_scale(kwargs_name="joint_attention_kwargs"):
+        """Fallback LoRA-scale decorator compatible with older diffusers releases."""
+
+        def decorator(forward_fn):
+            @functools.wraps(forward_fn)
+            def wrapper(self, *args, **kwargs):
+                from diffusers.utils.peft_utils import scale_lora_layers, unscale_lora_layers
+
+                lora_scale = 1.0
+                attention_kwargs = kwargs.get(kwargs_name)
+                if attention_kwargs is not None:
+                    attention_kwargs = dict(attention_kwargs)
+                    kwargs[kwargs_name] = attention_kwargs
+                    lora_scale = attention_kwargs.pop("scale", 1.0)
+                try:
+                    if lora_scale != 1.0:
+                        scale_lora_layers(self, lora_scale)
+                    return forward_fn(self, *args, **kwargs)
+                finally:
+                    if lora_scale != 1.0:
+                        unscale_lora_layers(self, lora_scale)
+
+            return wrapper
+
+        return decorator
+
+def qwen_rope_embed(pos_embed_module, img_shapes, text_seq_lens, device):
+    """Call ``QwenEmbedRope`` in a way compatible with both diffusers 0.36 and 0.43."""
+    import inspect
+
+    params = inspect.signature(pos_embed_module.forward).parameters
+    if "max_txt_seq_len" in params:
+        max_len = text_seq_lens if isinstance(text_seq_lens, int) else max(text_seq_lens)
+        return pos_embed_module(img_shapes, device=device, max_txt_seq_len=max_len)
+    seq_lens = text_seq_lens if isinstance(text_seq_lens, list) else [text_seq_lens]
+    return pos_embed_module(img_shapes, seq_lens, device=device)

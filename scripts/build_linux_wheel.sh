@@ -17,6 +17,12 @@ elif [ "$TORCH_VERSION" == "2.9" ]; then
 elif [ "$TORCH_VERSION" == "2.10" ]; then
   TORCHVISION_VERSION="0.25"
   TORCHAUDIO_VERSION="2.10"
+elif [ "$TORCH_VERSION" == "2.14" ]; then
+  TORCHVISION_VERSION="0.29"
+  TORCHAUDIO_VERSION="2.14"
+elif [ "$TORCH_VERSION" == "2.15" ]; then
+  TORCHVISION_VERSION="0.30"
+  TORCHAUDIO_VERSION="2.15"
 else
   echo "Unsupported TORCH_VERSION: $TORCH_VERSION"
   exit 1

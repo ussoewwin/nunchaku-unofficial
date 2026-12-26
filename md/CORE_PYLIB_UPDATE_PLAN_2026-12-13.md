@@ -2,8 +2,8 @@
 
 Update plan for the Nunchaku core library as a Python library (ComfyUI-Nunchaku plugin is out of scope). Every statement below is tied to a measurement on the actual code and runtime. Statements that were not measured are marked as such.
 
-- **Plan Date**: 2026-12-13 (revision 1), 2026-12-21 (revision 2: every item re-measured), 2026-12-21 (revision 3: entries re-verified against code, scripts and repository state; corrections in Section 12)
-- **Target Repository**: `ussoewwin/nunchaku` (fork of `nunchux-ai/nunchaku`), main = `d03d4ba`. Local `main` = `origin/main`; revisions 2 and 3 of this document are uncommitted working-tree changes.
+- **Plan Date**: 2026-12-13 (revision 1), 2026-12-21 (revisions 2 and 3), 2026-12-26 (revision 4: executed state for v1.3.1; target diffusers range is >=0.36 with verified backward compatibility on 0.36 and forward compatibility on 0.43)
+- **Target Repository**: `ussoewwin/nunchaku` (fork of `nunchux-ai/nunchaku`); v1.3.1 implementation history: `0e31e86` (initial P1/P2/P5 + version 1.3.1), `88a8131` (diffusers 0.43.0 forward signatures)
 - **Scope**: Python side of the core library. The ComfyUI-nunchaku plugin is excluded from this plan.
 - **Hard Constraint**: the API surface imported by the plugin and by ComfyUI-QwenImageLoraLoader (QL) stays signature-stable, additive changes only
 - **Value Center**: resolve at the core what downstream monkey patches currently work around, where the root cause is in the core
@@ -84,104 +84,50 @@ Heads measured 2026-12-21 (`git ls-remote --heads https://github.com/nunchux-ai/
 - `apply_qwen_image_apply_rotary_emb_compat`, the stub-module retry and the zimage fast-disk init: plugin-side targets.
 - QL reassigns `SVDQW4A4Linear.from_linear` and `copy_params_into` unconditionally, so core-side fixes of the same functions do not break QL.
 
-## 3. P0: Acceptance Harness (prerequisite for all changes)
+## 3. P0: Acceptance Harness (implemented)
 
-The repository has no `tools/` directory (measured). Acceptance uses the existing structure:
+- **Unit tests**: `tests/unit/` (`unittest` style, runnable with both `pytest` and `python -B -m unittest discover -s tests/unit -t .`), covering `from_linear`, `copy_params_into`, EVA-CLIP SDPA, `torch.load` (`weights_only=True`), `_compat` imports, `qwen_rope_embed`, `apply_lora_scale` and `AWQW4A16Linear` LoRA deltas. No existing tests were modified.
+- **Import probe**: 29 modules in `tests/unit/test_compat_imports.py`, plus an AST check that no file outside `nunchaku/_compat.py` imports `diffusers` or `transformers` directly.
+- **Acceptance record**: `md/CORE_PYLIB_UPDATE_ACCEPTANCE_2026-12-26.md`.
+- **Library target range**: `pyproject.toml` keeps `diffusers>=0.36`; both diffusers 0.36 (backward compatibility) and diffusers 0.43.0 (latest) are verified.
+- **Not run**: the pre-existing GPU/LPIPS tests (pytest is not installed in the host environment and they download FP16 reference models), `python -m nunchaku.test` (no local FLUX.1-schnell nunchaku model), and `pre-commit` (not installed).
 
-1. **Existing tests** (`tests/`, pytest): `tests/flux/*` (FLUX.1, including dev, Kontext, PuLID and LoRA) and `tests/v1/{flux,qwenimage,sdxl,z_image}`. `tests/README.md` asks for new tests under `tests/` and for leaving existing tests unmodified. `nunchaku/test.py` (`python -m nunchaku.test`) is a FLUX.1-schnell end-to-end smoke.
-2. **New unit tests** for each P1 item, added under `tests/` in the existing layout. No debug code in production files.
-3. **Pre-commit**: `pre-commit run --all-files` is the lint gate (ruff, isort, black with line length 120, mdformat, yamlfmt, clang-format, pyproject-fmt, doc8, rstcheck and the pre-commit-hooks checks). It must pass before every commit.
-4. **Baseline record**: results of the above on current main, written as an English md under `md/` without host-specific paths.
+## 4. P1: Core Fixes (implemented state)
 
-Constraints:
+1. **`SVDQW4A4Linear.from_linear` (`nunchaku/models/linear.py`)**: eager `kwargs.pop` default and hard-coded `device=linear.weight.device` are fixed. With `weight=None`, `torch_dtype` defaults to `torch.bfloat16` (`SVDQW4A4Linear.__init__` default) and `device` falls back to `torch.cuda.current_device()` (CPU when CUDA is unavailable). Explicit `torch_dtype` and `device` kwargs win.
+2. **`AWQW4A16Linear.from_linear` and `W4Linear.from_linear`**: verified as non-defective; unchanged.
+3. **`copy_params_into` (`nunchaku/utils.py`)**: hardened to match parameters, buffers and `wtscale` attributes by name (positional fallback) and to reset `wtscale` (`1.0` for nvfp4, else `None`) where destination modules have it but source counterparts do not, instead of asserting. QL's runtime override still replaces it while QL patches are loaded; QL-side patch removal is a separate instruction.
+4. **EVA-CLIP xformers removal**: xformers imports and the `XFORMERS_IS_AVAILBLE` downgrade removed from `eva_vit_model.py`, `transformer.py` and `model.py`; the `xattn` branches use `torch.nn.functional.scaled_dot_product_attention`. Real EVA02 weights match the manual branch (`max_abs_diff` ~2.16e-7, cosine 1.0).
+5. **`factory.py` `torch.load`**: `weights_only=True` passed explicitly.
+6. **diffusers >=0.36 compatibility for transformers models**:
+   - Z-Image `forward` accepts `joint_attention_kwargs` (0.43) and calls `super().forward` with keyword arguments, while still accepting 0.36-style positional tail arguments `(patch_size, f_patch_size, return_dict)`.
+   - QwenImage model `forward` keeps its original 0.36 positional order (`txt_seq_lens` in position 6) and adds `additional_t_cond` at the end. `qwen_rope_embed` selects `max_txt_seq_len` (0.43) or `txt_seq_lens` (0.36). `additional_t_cond` is passed to `time_text_embed` only when the module has `use_additional_t_cond=True`.
+   - `NunchakuQwenImageTransformerBlock.forward` adds `modulate_index` at the end and the model forward handles `zero_cond_t` as diffusers 0.43 does.
+   - `apply_lora_scale` (from `_compat`, with a fallback for 0.36) decorates Z-Image and QwenImage model `forward` so LoRA scale kwargs work.
 
-- The existing tests need model downloads (an HF token) and a GPU. They run only when the model files are already available or after explicit confirmation.
-- `tests/README.md` refers to `tests/requirements.txt`, which does not exist in the repository (measured). The test dependencies are the `ci` and `dev` extras of `pyproject.toml`.
-- Pre-commit was not run for revision 1 of this plan and is not installed on the validation host (not measured for revision 2 either).
+## 5. P2: Compat Layer for diffusers and transformers (implemented)
 
-**Completion gate**: one command per layer (unit tests, import probe, end-to-end smoke), reproducible on the validation host.
+- `nunchaku/_compat.py` resolves all symbols formerly imported directly from diffusers/transformers across the 29 modules (multi-path `_resolve`, `diffusers`/`transformers`/`__version__` re-exports, `ZImageFeedForward`, `apply_lora_scale`, `compute_text_seq_len_from_mask`, `qwen_rope_embed`).
+- **Completion gate met**: 29/29 import probe on both diffusers 0.36.0 and 0.43.0; unit tests pass.
 
-## 4. P1: Core Fixes (reproduced defects first)
+## 6. P3: Official Hook for LoRA on the QwenImage Modulation Linears (implemented)
 
-1. **`SVDQW4A4Linear.from_linear` (`nunchaku/models/linear.py:136-160`): defect, reproduced on the validation host.**
-   - `linear.weight is None` (for example a ComfyUI lazy Linear) raises `AttributeError: 'NoneType' object has no attribute 'dtype'` at line 152, even when `torch_dtype` is passed, because the default argument of `kwargs.pop` is evaluated eagerly.
-   - A `device` passed through kwargs with a normal Linear raises `TypeError: ... got multiple values for keyword argument 'device'` at line 153, because the function hard-codes `device=linear.weight.device`.
-   - The core's own path triggers neither: the fused linears are created on the meta device (`nunchaku/models/transformers/transformer_qwenimage.py` lines 84-95), and the standard load path passes only `precision` and `rank` (`_patch_model(precision=precision, rank=rank)`, line 400; no `device` keyword). The trigger is an external caller that passes a weight-less Linear, which is the ComfyUI-nunchaku plugin.
-   - Reference implementation: QL `_patched_svdqw4a4_from_linear`.
-2. **`AWQW4A16Linear.from_linear` (`models/linear.py:379-412`) and `W4Linear.from_linear` (`models/text_encoders/linear.py:146-226`): no defect.**
-   - `AWQW4A16Linear.from_linear` takes `torch_dtype` and `device` as explicit keyword arguments and never reads `linear.weight`. Measured: it succeeds with `weight = None`.
-   - `W4Linear.from_linear` is the AWQ conversion routine of the T5 text encoder (its only call site is `models/text_encoders/t5_encoder.py:101`). It reads `linear.weight.data` because it quantizes that weight. It is not on the lazy-Linear path.
-   - Revision 1 listed both as same-pattern defects. That was wrong; both are removed from the work list.
-3. **`copy_params_into` (`nunchaku/utils.py:336-366`): latent, trigger not measured.**
-   - Single call site: `nunchaku/models/utils.py:186` (`load_block`, a CPU block into the GPU `buffer_blocks[block_idx % 2]`).
-   - Core version: zips parameters, buffers and modules positionally and asserts on a `wtscale` mismatch (`assert not hasattr(md, "wtscale")`).
-   - QL version: matches by name first (positional fallback); on a `wtscale` mismatch it sets `md.wtscale` to `1.0` for nvfp4 and to `None` otherwise, instead of asserting. Its docstring names "reusing buffer_blocks during CPU offloading".
-   - Whether a supported model produces blocks with differing layouts (which would hit the assertion or copy positionally into the wrong tensors) was not measured. Step 1 of this item is to measure it with a CPU-offload run. The fix follows only if the trigger is reproduced.
-4. **EVA-CLIP xformers dependency (`nunchaku/models/pulid/eva_clip/`, 3 files): optional dependency, silently degraded path.**
-   - `eva_vit_model.py`: lines 28-34 import xformers behind a guard into `XFORMERS_IS_AVAILBLE`; line 231 calls `xops.memory_efficient_attention(q, k, v, p=self.xattn_drop, scale=self.scale)`; lines 452-453 force `xattn = False` when xformers is absent. `factory.py:256` sets `xattn: True` for the EVA02 vision configuration; the checked-in config `model_configs/EVA02-CLIP-L-14-336.json` carries the same value and sets the text `xattn` to `false`.
-   - `transformer.py`: lines 29-32 set `xops = None` on `ImportError` with no availability check; line 157 dereferences `xops` in the `xattn` branch (a crash if reached). Reachability: `_build_text_tower` passes `xattn=text_cfg.xattn` to `TextTransformer` (`model.py:192`), the non-EVA `VisionTransformer` is built without an `xattn` argument (`model.py:142-155`), and the EVA vision tower is `EVAVisionTransformer` (`model.py:108`). The EVA02 `text_cfg` sets `xattn: False` (`factory.py:270`), so the EVA02 configuration does not reach this branch.
-   - `model.py`: line 29 imports `xops`; 0 call sites.
-   - Measured on the validation host: `XFORMERS_IS_AVAILBLE = False`, `transformer.xops = None`, `model.xops = None`.
-   - Equivalence of the two branches for the EVA02 configuration, at code level: `EVAVisionTransformer` defaults to `attn_drop_rate=0.0`, `use_rel_pos_bias=False` and `use_shared_rel_pos_bias=False`, the EVA02 configuration overrides none of them, and its forward never passes `attn_mask` (lines 597-605). With this configuration the manual branch reduces to `softmax(q * scale @ k^T) @ v`, the same math as the `xattn` branch. A numerical comparison of both branches on real weights was not measured.
-   - Design constraints for the replacement:
-     1. Only the `xattn=True` branch is rewritten to `torch.nn.functional.scaled_dot_product_attention`. The tensors are `(B, N, H, C)` at the call site and need a transpose to `(B, H, N, C)`. The manual branch stays byte-identical.
-     2. The downgrade at lines 452-453 is removed only after the EVA02 forward comparison passes.
-     3. The module-level `xops` import and the `xops = None` fallback in `transformer.py` are replaced by the SDPA call (and the unused import in `model.py` is dropped), so no path can dereference `None`.
-   - Measured so far: SDPA against manual softmax attention on one CPU tensor of shape `(2, 4, 8, 16)`, cosine 1.0000001. SDPA on the real EVA02 shapes and weights was not measured. A comparison against xformers itself is not possible on the validation host (not installed).
-5. **`torch.load` at `nunchaku/models/pulid/eva_clip/factory.py:77`: no defect, hardening only.**
-   - It is the only `torch.load` call in the core. Measured: the EVA02 checkpoint (856,461,210 bytes, an `OrderedDict` with 712 entries) loads in 2.5 s with the torch 2.15 default `weights_only=True`.
-   - Revision 1 listed it as a load risk. No load failure exists. The only change is to pass `weights_only=True` explicitly, so the behaviour stops depending on the torch default.
+- **Hook location**: `AWQW4A16Linear` (`add_lora_delta(lora_down, lora_up, scale=1.0)` and `clear_lora_deltas()`, stored in `lora_deltas` and applied to the `forward` output as `(x @ A^T) @ B^T * scale`).
+- **Why on the linear**: both the core QwenImage block and the ComfyUI plugin's own QwenImage block hold `AWQW4A16Linear` instances at `img_mod[1]` and `txt_mod[1]`. Putting the hook on the linear makes it work in both paths, and block `forward` signatures stay unchanged.
+- **Boundary with QL**: QL's `forward_with_manual_planar_injection` and `_safe_copy_params_into` monkey patches still overwrite core symbols at runtime while QL loads them. Removing QL-side patches (and wiring QL's LoRA bundle to `add_lora_delta`) is a separate QL task.
 
-**Removed from P1**: the plugin-side `fuse_to_svdquant_linear` (not present in the core, Section 1).
+## 7. P4: Build and CI Operations (implemented)
 
-**Work order**: item 1, then item 4, then item 5. Item 3 starts with the trigger measurement and only continues if the trigger is reproduced.
+- `scripts/build_linux_wheel.sh` now also supports torch 2.14 and 2.15 (with `torchvision` 0.29 / 0.30 and matching `torchaudio`). `scripts/build_windows_wheel.cmd` already supported 2.14 and 2.15.
+- Upstream GitHub-hosted matrices and guarded workflows are unchanged: the build jobs use self-hosted runners that do not exist on the fork, and 7 workflows are guarded by `github.repository == 'nunchux-ai/nunchaku'`.
+- `pr-test.yaml`'s `pytest tests/test_workflows.py` runs inside `test-workspace`, where `tests` is symlinked to `../ComfyUI-nunchaku/tests`, so it points to the plugin's test file and is unchanged.
 
-**Verification for all P1 items**: a before-and-after measured log per item, plus the P0 gates.
+## 8. P5: Documentation and Version (implemented)
 
-**Expected effect**: item 1 makes the core API accept weight-less linears. Whether the plugin path then works without QL patches is a plugin question and is not claimed here.
-
-## 5. P2: Compat Layer for diffusers and transformers Internal APIs
-
-- 29 files import from diffusers or transformers. Non-public paths in use include `diffusers.models.attention_dispatch`, `diffusers.models.transformers.transformer_flux`, `transformer_qwenimage`, `transformer_z_image`, `diffusers.pipelines.flux.pipeline_flux`, `diffusers.utils.constants`, `diffusers.utils.peft_utils` and `diffusers.utils.state_dict_utils`.
-- Consolidate them into a dedicated `nunchaku/_compat.py` with multi-path import fallbacks. Import-site replacement only, zero changes to logic.
-- Revision 1 recorded 17/17 probed symbols on diffusers 0.36.0 (2026-12-13); revision 2 measured 29/29 modules on diffusers 0.43.0. There is no urgency; the value is structural.
-- **Completion gate**: 29/29 import probe maintained and P0 unit tests unaffected.
-
-## 6. P3: Official Hook for LoRA on the QwenImage Modulation Linears
-
-Measured facts:
-
-- `NunchakuQwenImageTransformerBlock` is defined in `nunchaku/models/transformers/transformer_qwenimage.py:159`. There is no `nunchaku.models.qwenimage` module; QL falls back to a `sys.modules` scan.
-- QL's `forward_with_manual_planar_injection` (`patches/nunchaku_patch.py` lines 390-471) is a copy of the core `forward` (lines 218-307) with three differences:
-   1. Added: if `img_mod[1]` or `txt_mod[1]` carries a `_nunchaku_lora_bundle` `(A, B)`, the delta `(SiLU(temb) @ A^T) @ B^T` is added to the modulation parameters.
-   2. Dropped: `joint_attention_kwargs` is neither accepted nor forwarded to `self.attn` (the last parameter is `timestep_zero_index` instead).
-   3. Dropped: the float16 overflow clip of `encoder_hidden_states` and `hidden_states` at the end of the forward.
-- The core LoRA package covers FLUX.1 only (`nunchaku/lora/flux/*`). There are no `lora/` entries for QwenImage, SANA, Z-Image, SDXL or FLUX V2.
-
-Work split:
-
-1. **D1 analysis** (no code change): confirm where QL sets `_nunchaku_lora_bundle`, and which weights of a QwenImage LoRA reach the modulation linears (`img_mod[1]` and `txt_mod[1]` are `AWQW4A16Linear`).
-2. **D2 design**: a core-side hook that keeps the `forward` signature intact, an additive delta on the modulation linear, so that `joint_attention_kwargs` and the float16 clip keep working. Requires approval before implementation.
-3. **D3 implementation**: only after D2 is approved.
-
-## 7. P4: Build and CI Operations
-
-1. Build scripts:
-   - `scripts/build_windows_wheel.cmd`: torch 2.8, 2.9, 2.10, 2.14, 2.15; conda environment; `MAX_JOBS` from the fourth argument.
-   - `scripts/build_linux_wheel.sh`: torch 2.8, 2.9, 2.10; docker image.
-   - `build_linux.sh` (repository root): WSL, Python 3.14, torch 2.15.0+cu134, `TORCH_CUDA_ARCH_LIST="7.5;8.0;8.6;8.9;9.0;10.0;12.0;12.1"`, `MAX_JOBS=5`, `NUNCHAKU_INSTALL_MODE=ALL`.
-   - Local, ignored: `scripts/build_wheel_py313.cmd` and `scripts/build_wheel_py314.cmd` exist in the working tree (ignored by `.gitignore` lines 229-230, untracked) and contain host-specific paths; they are not repository content and must not be added.
-2. The nightly and release matrices cannot run in the fork (self-hosted runners, repository guard). Editing them has no effect on the fork. Adding torch 2.15 to them would also need a 2.15 branch in `scripts/build_linux_wheel.sh`. Whether to touch the workflow files at all is an open decision; this plan does not change them.
-3. The guarded workflows need no change in the fork, `sync-to-private.yaml` included.
-4. The wheel build scripts that compile in the source tree clear `build/` before building (`build_linux.sh` line 49, which also clears `dist/`; `scripts/build_linux_wheel.sh` line 31; `scripts/build_linux_wheel_torch_nightly.sh` line 23; `scripts/build_windows_wheel.cmd` line 57; `scripts/build_windows_wheel_torch_nightly.cmd` line 35; the two ignored local scripts also clear it). `build_linux.sh` contains host-specific paths (lines 30 and 54-57). Changing these scripts is a separate decision; this plan does not touch them.
-5. `chore/torch2.10-fix` and `fix/qwen-image-speed` are already represented in main (Section 2.4). No action.
-
-## 8. P5: Documentation
-
-1. README fork deltas. The 130-line README has no mention of the fork, torch 2.15, CUDA 13.4 or Python 3.14 (measured). To add: torch 2.15.0+cu134, Python 3.14, 8 GPU generations and the fork-only commits.
-2. A Windows build record md, alongside `LINUX_WHEEL_BUILD_cu134_torch2.15.0_2026-10-31.md`.
-3. `tests/README.md` points to the non-existent `tests/requirements.txt`; align it with the `ci` and `dev` extras.
-4. Version identification: `setup.py` lines 123-132 build the version from `nunchaku/__version__.py` (`1.3.0dev`), append the build date for dev versions and then `+cu<cuda>torch<major.minor>`; the source string is `1.3.0dev<YYYYMMDD>+cu..torch..` (packaging normalizes it to `1.3.0.dev<YYYYMMDD>+...`). Two builds of the same source on different days get different version strings. A fork version scheme is an open decision; this plan does not change the version logic.
+- README "Fork Notes": torch 2.15.0+cu134, Python 3.14, 8 GPU generations, fork-only commits and links to the build/acceptance records.
+- `md/WINDOWS_WHEEL_BUILD_cu134_torch2.15.0_2026-12-26.md`: records the existing cp314 `.pyd` artifact and `scripts/build_windows_wheel.cmd` (no new Windows build was run).
+- `tests/README.md`: test setup uses `pip install -e ".[ci]"` / `".[dev]"` instead of the non-existent `tests/requirements.txt`.
+- Version: `nunchaku/__version__.py` is `1.3.1` (`setup.py` leaves non-dev versions untouched and appends `+cu<cuda>torch<major.minor>` at build time).
 
 ## 9. Upstream Sync Policy
 
@@ -191,9 +137,7 @@ Work split:
 
 ## 10. Execution Order and Gates
 
-**P0, then P1, then P2, then P4, then P5.** P3 D1 may start in parallel; D3 follows only after D2 is approved.
-
-After each phase: all P0 gates green before the next phase starts.
+P0 through P5 are implemented for v1.3.1. Remaining work is QL-side patch removal (`add_lora_delta` wiring and dropping the block-forward / `from_linear` / `copy_params_into` monkey patches) and, if requested, QL environment installation. Push, tag, release and live deployment happen only on explicit instruction.
 
 ## 11. Constraints
 
@@ -234,3 +178,21 @@ After each phase: all P0 gates green before the next phase starts.
 9. Section 8 item 4: the version string is corrected to the source format `1.3.0dev<YYYYMMDD>+cu..torch..` (packaging normalizes it to `1.3.0.dev<YYYYMMDD>+...`).
 10. Section 9: the "known conflict candidate" sentence is replaced by the measured state (upstream main is an ancestor of fork HEAD, so no conflict today) plus the conditional note for `flexible_block_num`.
 11. Section 7 item 4: the sentence "Every existing build script clears `build/` before building" was too broad. Only the wheel build scripts that compile in the source tree clear it; the wrapper scripts (`build_all_*`) call them and the docker scripts do not. The sentence now lists those scripts with line numbers.
+
+### Revision 4 (2026-12-26, execution state for v1.3.1)
+
+- **Target library range**: `pyproject.toml` `diffusers>=0.36` is kept, and the code is verified on both diffusers 0.36.0 (backward compatibility) and diffusers 0.43.0 (latest at the time of the work).
+  - `QwenEmbedRope` compatibility is handled by `nunchaku._compat.qwen_rope_embed`, which calls `max_txt_seq_len` on 0.43 and `txt_seq_lens` (positional) on 0.36.
+  - `NunchakuQwenImageTransformer2DModel.forward` restores the 0.36 positional argument order and appends `additional_t_cond` at the end (additive only).
+  - `NunchakuZImageTransformer2DModel.forward` accepts both 0.36 positional order (`patch_size, f_patch_size, return_dict`) and 0.43 keyword / positional order.
+  - `@apply_lora_scale` (resolved through `nunchaku/_compat.py` with a fallback for diffusers 0.36) is applied to Z-Image and QwenImage `forward` methods.
+  - `NunchakuQwenImageTransformerBlock.forward` gains an additive `modulate_index` parameter and the model forward handles `zero_cond_t` like diffusers 0.43.
+- **P1-1 `SVDQW4A4Linear.from_linear`**: fixed in `nunchaku/models/linear.py`. When `weight` is `None` and `torch_dtype` is not passed, it falls back to `torch.bfloat16` (the `SVDQW4A4Linear.__init__` default) instead of raising, and when `device` is omitted it uses `torch.cuda.current_device()` if CUDA is available.
+- **P1-3 `copy_params_into`**: hardened in `nunchaku/utils.py` to copy by parameter/buffer name (positional fallback), sync `wtscale` by module name, and reset `wtscale` on destination modules whose source counterpart lacks it instead of asserting. (QL's override still replaces the function at runtime while QL patches are active; QL patch removal is separate.)
+- **P3 LoRA hook**: implemented on `AWQW4A16Linear` (`add_lora_delta` / `clear_lora_deltas` / `lora_deltas`, evaluated inside `AWQW4A16Linear.forward` on the output). Because this hook lives on the linear layer, it applies to both the core block and the ComfyUI plugin's own QwenImage block (`img_mod[1]` and `txt_mod[1]` are `AWQW4A16Linear`). QL's block `forward` replacement is not touched by this plan and continues to take effect while QL loads it; QL-side removal remains a separate instruction.
+- **P4**: `scripts/build_linux_wheel.sh` now also supports torch 2.14 and 2.15. The upstream GitHub-hosted matrices and guarded workflows are unchanged. Note: `pr-test.yaml`'s `pytest tests/test_workflows.py` runs inside `test-workspace` where `tests` is a symlink to `../ComfyUI-nunchaku/tests`, so it references the plugin's test file and is left unchanged.
+- **Verification (measured 2026-12-26)**:
+  - unit tests (`python -B -m unittest discover -s tests/unit -t .`): 24 tests OK (see `md/CORE_PYLIB_UPDATE_ACCEPTANCE_2026-12-26.md` for the final run numbers).
+  - diffusers 0.36.0 (temporarily extracted in a temporary directory, removed after the run): import probe 29/29 OK; real `QwenEmbedRope` call through `qwen_rope_embed` OK; Z-Image forward with 0.36 positional order OK (finite); QwenImage forward with legacy positional order OK (finite).
+  - diffusers 0.43.0: import probe 29/29 OK; Z-Image forward with `joint_attention_kwargs={'scale':0.5}` and positional `return_dict=False` OK (finite); QwenImage forward with pipeline-style keyword arguments OK (finite); FLUX forward OK (finite).
+  - Real GPU AWQ LoRA delta on a loaded QwenImage modulation linear: delta matches `(x @ A^T) @ B^T` with cosine 0.9999973, clearing restores the base output.

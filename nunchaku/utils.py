@@ -352,15 +352,36 @@ def copy_params_into(src: nn.Module, dst: nn.Module, non_blocking: bool = True):
     - All copying is performed under `torch.no_grad()` context to avoid tracking in autograd.
     """
     with torch.no_grad():
-        for ps, pd in zip(src.parameters(), dst.parameters()):
-            pd.copy_(ps, non_blocking=non_blocking)
-        for bs, bd in zip(src.buffers(), dst.buffers()):
-            bd.copy_(bs, non_blocking=non_blocking)
+        src_params = dict(src.named_parameters())
+        dst_params = dict(dst.named_parameters())
+        if src_params and dst_params and set(src_params.keys()) == set(dst_params.keys()):
+            for name, pd in dst_params.items():
+                pd.copy_(src_params[name], non_blocking=non_blocking)
+        else:
+            for ps, pd in zip(src.parameters(), dst.parameters()):
+                pd.copy_(ps, non_blocking=non_blocking)
 
-        for ms, md in zip(src.modules(), dst.modules()):
+        src_buffers = dict(src.named_buffers())
+        dst_buffers = dict(dst.named_buffers())
+        if src_buffers and dst_buffers and set(src_buffers.keys()) == set(dst_buffers.keys()):
+            for name, bd in dst_buffers.items():
+                bd.copy_(src_buffers[name], non_blocking=non_blocking)
+        else:
+            for bs, bd in zip(src.buffers(), dst.buffers()):
+                bd.copy_(bs, non_blocking=non_blocking)
+
+        src_modules = dict(src.named_modules())
+        dst_modules = dict(dst.named_modules())
+        pairs = (
+            ((src_modules[n], dst_modules[n]) for n in dst_modules if n in src_modules)
+            if src_modules and dst_modules and set(src_modules.keys()) == set(dst_modules.keys())
+            else zip(src.modules(), dst.modules())
+        )
+        for ms, md in pairs:
             # wtscale is a special case which is a float on the CPU
             if hasattr(ms, "wtscale"):
-                assert hasattr(md, "wtscale")
-                md.wtscale = ms.wtscale
-            else:
-                assert not hasattr(md, "wtscale")
+                if hasattr(md, "wtscale"):
+                    md.wtscale = ms.wtscale
+            elif hasattr(md, "wtscale"):
+                precision = getattr(md, "precision", "int4")
+                md.wtscale = 1.0 if precision == "nvfp4" else None

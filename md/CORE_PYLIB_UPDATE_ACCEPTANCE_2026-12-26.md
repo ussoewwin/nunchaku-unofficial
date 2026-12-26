@@ -50,13 +50,29 @@ python -B -m unittest discover -s tests/unit -t .
 ```
 
 Import probe: imported the 29-module list defined in `tests/unit/test_compat_imports.py` with the repository root on `sys.path`.
+## 4. v1.3.1 final verification: diffusers 0.36.0 (backward compat) and diffusers 0.43.0 (latest)
 
-## 4. diffusers 0.43.0 compatibility fix (2026-12-26)
+Target range: `pyproject.toml` keeps `diffusers>=0.36`. Both 0.36.0 and 0.43.0 were tested.
 
-- `NunchakuZImageTransformer2DModel.forward` now matches the diffusers 0.43.0 `ZImageTransformer2DModel.forward` signature (`joint_attention_kwargs`, `controlnet_block_samples`, `siglip_feats`, `image_noise_mask`) and calls `super().forward` with keyword arguments.
-- `NunchakuQwenImageTransformer2DModel.forward` now accepts `additional_t_cond`, normalizes the text mask with `compute_text_seq_len_from_mask`, and calls `pos_embed(..., max_txt_seq_len=text_seq_len, ...)`.
-- Direct GPU smoke with existing local nunchaku models under diffusers 0.43.0 (no downloads):
-  - Z-Image: `svdq-fp4_r128-z-image-turbo.safetensors` loaded on CUDA; `forward(x, t, cap_feats, joint_attention_kwargs=None, return_dict=False)` returned `(16, 1, 128, 128)`, finite `True`; load+forward 21.3 s, GPU max 4.45 GB.
-  - QwenImage: `nunchaku_qwen_image_2512_best_quality_fp4.safetensors` loaded on CPU with `set_offload(True, use_pin_memory=False)`; forward with 256 image tokens / 16 text tokens returned finite `(1, 256, 64)`; 18.2 s, GPU max 0.79 GB.
-  - FLUX: `svdq-fp4_r32-flux.1-dev.safetensors` loaded on CUDA; forward returned finite `(1, 16, 64)`; load 28.8 s, GPU max 0.12 GB.
-- Unit tests: 16 tests, OK (0.927 s). Signature comparison against diffusers 0.43.0: all model classes now report no missing base-forward parameters.
+### Unit tests
+
+- `python -B -m unittest discover -s tests/unit -t .` -> 24 tests, OK.
+
+### diffusers 0.36.0 (wheel extracted in a temporary directory outside the repo, deleted afterwards)
+
+- Import probe: 29/29 core modules OK.
+- `qwen_rope_embed` with the real 0.36 `QwenEmbedRope(theta=10000, axes_dim=[16,56,56], scale_rope=True)` returned valid frequency tensors.
+- Z-Image GPU forward with 0.36 positional order `(x, t, cap, 2, 1, False)` on `svdq-fp4_r128-z-image-turbo.safetensors`: output `(16, 1, 64, 64)`, finite True (21.5 s).
+- QwenImage forward with legacy positional order `(hidden, enc, None, t, [[(1,16,16)]], [16], None, None, None, False)` on `nunchaku_qwen_image_2512_best_quality_fp4.safetensors` (offload): output `(1, 256, 64)`, finite True (14.6 s).
+
+### diffusers 0.43.0 (host environment)
+
+- Import probe: 29/29 core modules OK.
+- Z-Image forward on `svdq-fp4_r128-z-image-turbo.safetensors` with `joint_attention_kwargs={'scale': 0.5}, return_dict=False` and with positional `return_dict=False`: output `(16, 1, 64, 64)`, finite True.
+- QwenImage forward with pipeline-style keyword arguments (`hidden_states`, `timestep`, `guidance`, `encoder_hidden_states_mask`, `encoder_hidden_states`, `img_shapes`, `attention_kwargs`, `return_dict=False`): output `(1, 256, 64)`, finite True.
+- FLUX forward on `svdq-fp4_r32-flux.1-dev.safetensors`: output `(1, 16, 64)`, finite True.
+
+### LoRA delta hook on `AWQW4A16Linear`
+
+- Unit test with mocked GEMV: `add_lora_delta` / `clear_lora_deltas` match `scale * (x @ A^T @ B^T)`.
+- Real GPU AWQ linear (QwenImage `img_mod[1]`): output delta matches formula with cosine 0.9999973 (relative max error 0.005 from bfloat16 rounding); `clear_lora_deltas` restores exact base output.

@@ -154,16 +154,14 @@ class SVDQW4A4Linear(nn.Module):
         elif linear.weight is not None:
             torch_dtype = linear.weight.dtype
         else:
-            raise TypeError(
-                "SVDQW4A4Linear.from_linear: linear.weight is None; pass torch_dtype= "
-                "(ComfyUI lazy Linear before state dict load)."
-            )
+            # Lazy linear (weight not materialized yet): fall back to SVDQW4A4Linear's default dtype.
+            torch_dtype = torch.bfloat16
         if "device" in kwargs:
             device = kwargs.pop("device")
         elif linear.weight is not None:
             device = linear.weight.device
         else:
-            device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            device = torch.device("cuda", torch.cuda.current_device()) if torch.cuda.is_available() else torch.device("cpu")
         return cls(
             in_features=in_features,
             out_features=linear.out_features,
@@ -387,7 +385,37 @@ class AWQW4A16Linear(nn.Module):
         if self.bias is not None:
             view_shape = [1] * (output.ndim - 1) + [-1]
             output.add_(self.bias.view(view_shape))
+
+        lora_deltas = getattr(self, "lora_deltas", None)
+        if lora_deltas:
+            orig_shape = x.shape
+            x_flat = x.reshape(-1, self.in_features)
+            delta = None
+            for a, b, scale in lora_deltas:
+                term = (x_flat.to(dtype=a.dtype) @ a.t()) @ b.t() * scale
+                delta = term if delta is None else delta + term
+            delta = delta.reshape(*orig_shape[:-1], self.out_features).to(dtype=output.dtype)
+            output = output + delta.to(device=output.device)
         return output
+
+    def add_lora_delta(self, lora_down: torch.Tensor, lora_up: torch.Tensor, scale: float = 1.0) -> None:
+        """
+        Register a low-rank LoRA delta added to this linear's output.
+
+        Parameters
+        ----------
+        lora_down : torch.Tensor, shape (rank, in_features)
+            Down-projection weight.
+        lora_up : torch.Tensor, shape (out_features, rank)
+            Up-projection weight.
+        scale : float, default=1.0
+            Multiplier for this delta.
+        """
+        self.lora_deltas = [*getattr(self, "lora_deltas", []), (lora_down.detach(), lora_up.detach(), float(scale))]
+
+    def clear_lora_deltas(self) -> None:
+        """Clear all registered LoRA deltas."""
+        self.lora_deltas = []
 
     @classmethod
     def from_linear(

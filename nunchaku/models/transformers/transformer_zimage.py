@@ -20,6 +20,7 @@ from ..._compat import (
     ZImageFeedForward,
     ZImageTransformer2DModel,
     ZImageTransformerBlock,
+    apply_lora_scale,
 )
 from ...ops.gemm import svdq_gemm_w4a4_cuda
 from ...ops.quantize import svdq_quantize_w4a4_act_fuse_lora_cuda
@@ -335,45 +336,70 @@ class NunchakuZImageTransformer2DModel(ZImageTransformer2DModel, NunchakuModelLo
             h.remove()
         self.rope_hook_handles.clear()
 
+    @apply_lora_scale("joint_attention_kwargs")
     def forward(
         self,
         x: List[torch.Tensor],
         t,
         cap_feats: List[torch.Tensor],
+        *args,
         return_dict: bool = True,
         controlnet_block_samples=None,
         siglip_feats=None,
         image_noise_mask=None,
-        patch_size=2,
-        f_patch_size=1,
+        patch_size: int = 2,
+        f_patch_size: int = 1,
         joint_attention_kwargs=None,
     ):
         """
         Adapted from diffusers.models.transformers.transformer_z_image.ZImageTransformer2DModel#forward
 
         Register pre-forward hooks for caching and substitution of packed `freqs_cis` tensor for all attention submodules and unregister after forwarding is done.
+
+        Positional tail arguments support both diffusers 0.36 style `(patch_size, f_patch_size, return_dict)`
+        and diffusers 0.43 style `(return_dict, controlnet_block_samples, ...)`.
         """
+        if args:
+            if isinstance(args[0], bool):
+                # diffusers 0.43 order: (return_dict, controlnet_block_samples, siglip_feats, image_noise_mask, patch_size, f_patch_size)
+                names_043 = (
+                    "return_dict",
+                    "controlnet_block_samples",
+                    "siglip_feats",
+                    "image_noise_mask",
+                    "patch_size",
+                    "f_patch_size",
+                )
+                values = dict(zip(names_043, args))
+                return_dict = values.get("return_dict", return_dict)
+                controlnet_block_samples = values.get("controlnet_block_samples", controlnet_block_samples)
+                siglip_feats = values.get("siglip_feats", siglip_feats)
+                image_noise_mask = values.get("image_noise_mask", image_noise_mask)
+                patch_size = values.get("patch_size", patch_size)
+                f_patch_size = values.get("f_patch_size", f_patch_size)
+            else:
+                # diffusers 0.36 order: (patch_size, f_patch_size, return_dict)
+                patch_size = args[0]
+                if len(args) > 1:
+                    f_patch_size = args[1]
+                if len(args) > 2:
+                    return_dict = args[2]
         rope_hook = NunchakuZImageRopeHook()
         self.register_rope_hook(rope_hook)
-        super_kwargs = {}
-        if controlnet_block_samples is not None:
+        super_kwargs = {"patch_size": patch_size, "f_patch_size": f_patch_size, "return_dict": return_dict}
+        import inspect as _inspect
+
+        base_params = _inspect.signature(ZImageTransformer2DModel.forward).parameters
+        if "controlnet_block_samples" in base_params and controlnet_block_samples is not None:
             super_kwargs["controlnet_block_samples"] = controlnet_block_samples
-        if siglip_feats is not None:
+        if "siglip_feats" in base_params and siglip_feats is not None:
             super_kwargs["siglip_feats"] = siglip_feats
-        if image_noise_mask is not None:
+        if "image_noise_mask" in base_params and image_noise_mask is not None:
             super_kwargs["image_noise_mask"] = image_noise_mask
-        if joint_attention_kwargs is not None:
+        if "joint_attention_kwargs" in base_params and joint_attention_kwargs is not None:
             super_kwargs["joint_attention_kwargs"] = joint_attention_kwargs
         try:
-            return super().forward(
-                x,
-                t,
-                cap_feats,
-                patch_size=patch_size,
-                f_patch_size=f_patch_size,
-                return_dict=return_dict,
-                **super_kwargs,
-            )
+            return super().forward(x, t, cap_feats, **super_kwargs)
         finally:
             self.unregister_rope_hook()
             del rope_hook

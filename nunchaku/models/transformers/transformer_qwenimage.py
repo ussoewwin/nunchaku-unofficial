@@ -19,8 +19,10 @@ from ..._compat import (
     QwenImageTransformer2DModel,
     QwenImageTransformerBlock,
     Transformer2DModelOutput,
+    apply_lora_scale,
     compute_text_seq_len_from_mask,
     logging as diffusers_logging,
+    qwen_rope_embed,
 )
 from ...utils import get_precision
 from ..attention import NunchakuBaseAttention, NunchakuFeedForward
@@ -195,7 +197,9 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
 
         self.scale_shift = scale_shift
 
-    def _modulate(self, x: torch.Tensor, mod_params: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    def _modulate(
+        self, x: torch.Tensor, mod_params: torch.Tensor, index: torch.Tensor | None = None
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         Apply modulation to input tensor.
 
@@ -205,6 +209,8 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
             Input tensor.
         mod_params : torch.Tensor
             Modulation parameters.
+        index : torch.Tensor, optional
+            Per-token modulation index for dual-cond models (``zero_cond_t``).
 
         Returns
         -------
@@ -213,7 +219,17 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
         """
         shift, scale, gate = mod_params.chunk(3, dim=-1)
         if self.scale_shift != 0:
-            scale.add_(self.scale_shift)
+            scale = scale + self.scale_shift
+        if index is not None:
+            actual_batch = shift.size(0) // 2
+            shift_0, shift_1 = shift[:actual_batch], shift[actual_batch:]
+            scale_0, scale_1 = scale[:actual_batch], scale[actual_batch:]
+            gate_0, gate_1 = gate[:actual_batch], gate[actual_batch:]
+            index_expanded = index.unsqueeze(-1)
+            shift_result = torch.where(index_expanded == 0, shift_0.unsqueeze(1), shift_1.unsqueeze(1))
+            scale_result = torch.where(index_expanded == 0, scale_0.unsqueeze(1), scale_1.unsqueeze(1))
+            gate_result = torch.where(index_expanded == 0, gate_0.unsqueeze(1), gate_1.unsqueeze(1))
+            return x * scale_result + shift_result, gate_result
         return x * scale.unsqueeze(1) + shift.unsqueeze(1), gate.unsqueeze(1)
 
     def forward(
@@ -224,6 +240,7 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
         temb: torch.Tensor,
         image_rotary_emb: Optional[Tuple[torch.Tensor, torch.Tensor]] = None,
         joint_attention_kwargs: Optional[Dict[str, Any]] = None,
+        modulate_index: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """
         Forward pass for NunchakuQwenImageTransformerBlock.
@@ -265,7 +282,7 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
 
         # Process image stream - norm1 + modulation
         img_normed = self.img_norm1(hidden_states)
-        img_modulated, img_gate1 = self._modulate(img_normed, img_mod1)
+        img_modulated, img_gate1 = self._modulate(img_normed, img_mod1, modulate_index)
 
         # Process text stream - norm1 + modulation
         txt_normed = self.txt_norm1(encoder_hidden_states)
@@ -289,7 +306,7 @@ class NunchakuQwenImageTransformerBlock(QwenImageTransformerBlock):
 
         # Process image stream - norm2 + MLP
         img_normed2 = self.img_norm2(hidden_states)
-        img_modulated2, img_gate2 = self._modulate(img_normed2, img_mod2)
+        img_modulated2, img_gate2 = self._modulate(img_normed2, img_mod2, modulate_index)
         img_mlp_output = self.img_mlp(img_modulated2)
         hidden_states = hidden_states + img_gate2 * img_mlp_output
 
@@ -451,6 +468,7 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
             gc.collect()
             torch.cuda.empty_cache()
 
+    @apply_lora_scale("attention_kwargs")
     def forward(
         self,
         hidden_states: torch.Tensor,
@@ -458,12 +476,12 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
         encoder_hidden_states_mask: torch.Tensor = None,
         timestep: torch.LongTensor = None,
         img_shapes: Optional[List[Tuple[int, int, int]]] = None,
+        txt_seq_lens: Optional[List[int]] = None,
         guidance: torch.Tensor = None,
         attention_kwargs: Optional[Dict[str, Any]] = None,
         controlnet_block_samples=None,
-        additional_t_cond=None,
         return_dict: bool = True,
-        txt_seq_lens: Optional[List[int]] = None,
+        additional_t_cond=None,
     ) -> Union[torch.Tensor, Transformer2DModelOutput]:
         """
         Forward pass for the Nunchaku QwenImage transformer model with ControlNet support.
@@ -481,7 +499,7 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
         img_shapes : list of tuple, optional
             Image shapes for rotary embedding.
         txt_seq_lens : list of int, optional
-            Text sequence lengths.
+            Text sequence lengths (diffusers 0.36 style; used when given).
         guidance : torch.Tensor, optional
             Guidance tensor (for classifier-free guidance).
         attention_kwargs : dict, optional
@@ -504,25 +522,40 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
         hidden_states = self.img_in(hidden_states)
 
         timestep = timestep.to(hidden_states.dtype)
+
+        modulate_index = None
+        if getattr(self, "zero_cond_t", False):
+            timestep = torch.cat([timestep, timestep * 0], dim=0)
+            modulate_index = torch.tensor(
+                [[0] * (s[0][0] * s[0][1] * s[0][2]) + [1] * sum(f * h * w for f, h, w in s[1:]) for s in img_shapes],
+                device=timestep.device,
+                dtype=torch.long,
+            )
+
         encoder_hidden_states = self.txt_norm(encoder_hidden_states)
         encoder_hidden_states = self.txt_in(encoder_hidden_states)
 
         text_seq_len, _, encoder_hidden_states_mask = compute_text_seq_len_from_mask(
             encoder_hidden_states, encoder_hidden_states_mask
         )
+        rope_text_lens = txt_seq_lens if txt_seq_lens is not None else text_seq_len
 
         if guidance is not None:
             guidance = guidance.to(hidden_states.dtype) * 1000
 
-        if guidance is None:
-            if additional_t_cond is None:
-                temb = self.time_text_embed(timestep, hidden_states)
-            else:
+        if getattr(self.time_text_embed, "use_additional_t_cond", False) and additional_t_cond is not None:
+            if guidance is None:
                 temb = self.time_text_embed(timestep, hidden_states, additional_t_cond)
+            else:
+                temb = self.time_text_embed(timestep, guidance, hidden_states, additional_t_cond)
         else:
-            temb = self.time_text_embed(timestep, guidance, hidden_states)
+            temb = (
+                self.time_text_embed(timestep, hidden_states)
+                if guidance is None
+                else self.time_text_embed(timestep, guidance, hidden_states)
+            )
 
-        image_rotary_emb = self.pos_embed(img_shapes, max_txt_seq_len=text_seq_len, device=hidden_states.device)
+        image_rotary_emb = qwen_rope_embed(self.pos_embed, img_shapes, rope_text_lens, hidden_states.device)
 
         compute_stream = torch.cuda.current_stream()
         if self.offload:
@@ -549,6 +582,7 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
                         temb=temb,
                         image_rotary_emb=image_rotary_emb,
                         joint_attention_kwargs=attention_kwargs,
+                        modulate_index=modulate_index,
                     )
 
                 # controlnet residual - same logic as in diffusers QwenImageTransformer2DModel
@@ -560,6 +594,8 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
             if self.offload:
                 self.offload_manager.step(compute_stream)
 
+        if modulate_index is not None:
+            temb = temb.chunk(2, dim=0)[0]
         hidden_states = self.norm_out(hidden_states, temb)
         output = self.proj_out(hidden_states)
 
