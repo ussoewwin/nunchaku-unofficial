@@ -6,7 +6,6 @@ import torch
 from torch import nn
 
 
-
 def rope(pos: torch.Tensor, dim: int, theta: int) -> torch.Tensor:
     """
     Rotary positional embedding function.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 requires = [
   "ninja",
   "setuptools",
-  "torch>=2.7",
+  "torch>=2.16",
   "wheel",
 ]
 
@@ -23,6 +23,7 @@ classifiers = [
 dynamic = [ "version" ]
 dependencies = [
   "accelerate>=1.16",
+  "torch>=2.16",
   "diffusers>=0.43",
   "einops",
   "huggingface-hub>=2.8",
@@ -54,7 +55,7 @@ optional-dependencies.ci = [
 
 optional-dependencies.demo = [
   "controlnet-aux",
-  "gradio==5.39",
+  "gradio==6.34.0",
   "image-gen-aux @ git+https://github.com/asomoza/image_gen_aux.git",
   "spaces",
 ]

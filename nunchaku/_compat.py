@@ -15,6 +15,8 @@ import transformers
 
 __version__ = diffusers.__version__
 
+__all__ = ["__version__", "diffusers", "transformers"]
+
 _MISSING = object()
 
 

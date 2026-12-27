@@ -65,9 +65,10 @@ class TestQwenForwardCompatibility(unittest.TestCase):
                 seen.append(("fwd", (joint_attention_kwargs or {}).get("scale")))
                 return x
 
-        with mock.patch("diffusers.utils.peft_utils.scale_lora_layers") as ms, mock.patch(
-            "diffusers.utils.peft_utils.unscale_lora_layers"
-        ) as mu:
+        with (
+            mock.patch("diffusers.utils.peft_utils.scale_lora_layers") as ms,
+            mock.patch("diffusers.utils.peft_utils.unscale_lora_layers") as mu,
+        ):
             Dummy()(torch.ones(1), joint_attention_kwargs={"scale": 0.5})
         self.assertEqual(seen, [("fwd", None)])
         self.assertEqual(ms.call_count, mu.call_count)
