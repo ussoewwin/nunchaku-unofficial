@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.1.post1] - 2026-12-27
+
+**Bumped version to 1.3.1.post1** and dropped legacy dependency shims for the latest dependency stack (Python 3.13+ / latest PyTorch / CUDA 13.5 / diffusers 0.43).
+
+- Removed legacy `hf_hub_download` kwargs (`proxies`, `resume_download`, `force_filename`, `local_dir_use_symlinks`) that are no longer accepted by `huggingface-hub` 2.x.
+- Simplified `nunchaku/_compat.py` to current single module paths and removed old fallbacks (`compute_text_seq_len_from_mask`, `apply_lora_scale`) and diffusers `<0.31` version gates.
+- Aligned ZImage and QwenImage forward signatures with the current diffusers (0.43) signature; removed legacy `txt_seq_lens` parameter and 0.36 positional tail support.
+- Updated packaging metadata (`requires-python >=3.13`, `torch>=2.16`, latest dependency floors and CI pins), GitHub workflows, build scripts, and pre-commit hook revisions to the current versions.
+- Removed dead Docker build scripts (`scripts/build_docker.sh`, `scripts/build_docker_torch27.sh`, `scripts/build_docker_torch28.sh`) whose referenced `docker/` directory does not exist.
+
+Release notes: [v1.3.1](https://github.com/ussoewwin/nunchaku-unofficial/releases/tag/v1.3.1)
+
 ## [1.3.1] - 2026-12-26
 
 **Implemented the core library update plan** (`md/CORE_PYLIB_UPDATE_PLAN_2026-12-13.md`) and set the package version to 1.3.1, restoring backward compatibility with diffusers 0.36 while supporting diffusers 0.43.0.
