@@ -12,7 +12,7 @@
 </div>
 
 > [!IMPORTANT]
-> ### 🚨 Unofficial nunchaku v1.3.1 release — this repository (`ussoewwin/nunchaku-unofficial`) is an unofficial fork of [nunchux-ai/nunchaku](https://github.com/nunchux-ai/nunchaku)
+> ### 🚨 Unofficial nunchaku release — this repository (`ussoewwin/nunchaku-unofficial`) is an unofficial fork of [nunchux-ai/nunchaku](https://github.com/nunchux-ai/nunchaku)
 >
 > The upstream repository has not been updated for nearly a year, and its development is unlikely to resume. To keep nunchaku compatible with the latest ComfyUI environment (current PyTorch, CUDA, diffusers, and Python versions), this fork continues active development maintained by [@ussoewwin](https://github.com/ussoewwin), and prebuilt wheels are published with each release.
 >
@@ -20,7 +20,7 @@
 > - **⚠️ Not the proper design:** Such patching imposes a heavy maintenance burden, and patches carry the risk of affecting the behavior of ComfyUI as a whole.
 > - **🎯 Fixes belong in Nunchaku itself:** Such fixes properly belong in the Nunchaku loader itself and the Nunchaku library itself.
 > - **🔧 Library first, patches out in stages:** Since upstream updates can no longer be expected, the library is being developed independently first, and the patches will be removed in stages.
-> - **📦 Unofficial nunchaku v1.3.1:** The unofficial nunchaku v1.3.1 library is published on [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial); the minimum Python version guaranteed to work is **Python 3.13+**.
+> - **📦 Unofficial nunchaku release:** The unofficial nunchaku library is published on [Hugging Face](https://huggingface.co/ussoewwin/Nunchaku-Unofficial); the minimum Python version guaranteed to work is **Python 3.13+**.
 > - **🐍 Python 3.13+ only:** Even considering the burden of distributing the library, Python 3.12 and earlier environments cannot be supported.
 > - **🔥 Latest PyTorch only:** As with Python, multiple PyTorch versions cannot be supported; only the latest PyTorch version at that time is supported.
 > - **🤝 If official updates resume:** We promise to merge back into the official upstream again and maintain consistency across the project as a whole.
@@ -94,7 +94,7 @@ https://github.com/user-attachments/assets/fdd4ab68-6489-4c65-8768-259bd866e8f8
 
 This repository (`ussoewwin/nunchaku-unofficial`) is a fork of [`nunchux-ai/nunchaku`](https://github.com/nunchux-ai/nunchaku). Fork-specific additions:
 
-- Unofficial v1.3.1 library release: diffusers 0.36–0.43 compatibility (`nunchaku/_compat.py`, backward-compatible forward signatures), `from_linear` / `copy_params_into` fixes, and `AWQW4A16Linear` LoRA delta hooks (`add_lora_delta` / `clear_lora_deltas`), with 24 unit tests (see the [Changelog](md/changelog.md)).
+- Unofficial library releases: current-diffusers symbol resolution (`nunchaku/_compat.py`), `from_linear` / `copy_params_into` fixes, and `AWQW4A16Linear` LoRA delta hooks (`add_lora_delta` / `clear_lora_deltas`), with 24 unit tests (see the [Changelog](md/changelog.md)).
 - Supported environment: Python 3.13+ and only the latest PyTorch at that time (currently torch 2.16.0+cu135), for 8 GPU generations (`sm_75`, `sm_80`, `sm_86`, `sm_89`, `sm_90`, `sm_100`, `sm_120a`, `sm_121a`). Python 3.12 and earlier cannot be supported.
 - Prebuilt wheels: [`ussoewwin/Nunchaku-Unofficial`](https://huggingface.co/ussoewwin/Nunchaku-Unofficial) on Hugging Face.
 - Linux wheel build guide and automated build script: [`md/LINUX_WHEEL_BUILD_cu134_torch2.15.0_2026-10-31.md`](md/LINUX_WHEEL_BUILD_cu134_torch2.15.0_2026-10-31.md).
