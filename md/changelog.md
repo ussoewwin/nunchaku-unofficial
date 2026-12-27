@@ -10,7 +10,7 @@
 - Updated packaging metadata (`requires-python >=3.13`, `torch>=2.16`, latest dependency floors and CI pins), GitHub workflows, build scripts, and pre-commit hook revisions to the current versions.
 - Removed dead Docker build scripts (`scripts/build_docker.sh`, `scripts/build_docker_torch27.sh`, `scripts/build_docker_torch28.sh`) whose referenced `docker/` directory does not exist.
 
-Release notes: [v1.3.1](https://github.com/ussoewwin/nunchaku-unofficial/releases/tag/v1.3.1)
+Release notes: [v1.3.1.post1](https://github.com/ussoewwin/nunchaku-unofficial/releases/tag/v1.3.1.post1)
 
 ## [1.3.1] - 2026-12-26
 
