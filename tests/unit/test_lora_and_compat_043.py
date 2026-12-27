@@ -30,7 +30,7 @@ class TestAWQLoRADeltas(unittest.TestCase):
 
 
 class TestQwenForwardCompatibility(unittest.TestCase):
-    def test_positional_order_preserved(self):
+    def test_positional_order_matches_current_diffusers(self):
         params = list(__import__("inspect").signature(NunchakuQwenImageTransformer2DModel.forward).parameters)
         self.assertEqual(
             params[:11],
@@ -41,26 +41,20 @@ class TestQwenForwardCompatibility(unittest.TestCase):
                 "encoder_hidden_states_mask",
                 "timestep",
                 "img_shapes",
-                "txt_seq_lens",
                 "guidance",
                 "attention_kwargs",
                 "controlnet_block_samples",
+                "additional_t_cond",
                 "return_dict",
             ],
         )
-        self.assertEqual(params[11], "additional_t_cond")
 
-    def test_qwen_rope_embed_calls_modern_and_legacy(self):
+    def test_qwen_rope_embed_uses_max_txt_seq_len(self):
         class ModernRope(nn.Module):
             def forward(self, video_fhw, device=None, max_txt_seq_len=None):
                 return ("modern", max_txt_seq_len)
 
-        class LegacyRope(nn.Module):
-            def forward(self, video_fhw, txt_seq_lens, device):
-                return ("legacy", txt_seq_lens)
-
         self.assertEqual(compat.qwen_rope_embed(ModernRope(), [(1, 2, 2)], 16, torch.device("cpu")), ("modern", 16))
-        self.assertEqual(compat.qwen_rope_embed(LegacyRope(), [(1, 2, 2)], 16, torch.device("cpu")), ("legacy", [16]))
 
     def test_apply_lora_scale_pops_scale_and_calls_scale_unscale(self):
         seen = []

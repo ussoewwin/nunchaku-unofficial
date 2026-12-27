@@ -5,7 +5,7 @@ export HOME=/root
 exec > /root/nunchaku-linux-build.log 2>&1
 
 echo "========================================================"
-echo "[*] Nunchaku Linux Wheel Build for Python 3.14 / PyTorch 2.15.0+cu134 / CUDA 13.4"
+echo "[*] Nunchaku Linux Wheel Build for Python 3.14 / PyTorch 2.16.0+cu135 / CUDA 13.5"
 echo "========================================================"
 
 # Step 1: Ensure venv and packages
@@ -19,7 +19,7 @@ if [ ! -f "$PYTHON_EXE" ]; then
     uv venv /root/fa314 --python /usr/bin/python3.14
     export UV_HTTP_TIMEOUT=300
     uv pip install --python /root/fa314/bin/python pip setuptools wheel psutil ninja packaging
-    uv pip install --python /root/fa314/bin/python torch==2.15.0+cu134 --index-url https://download.pytorch.org/whl/cu134
+    uv pip install --python /root/fa314/bin/python torch==2.16.0+cu135 --index-url https://download.pytorch.org/whl/cu135
 fi
 
 $PYTHON_EXE -c "import torch; print('WSL Torch:', torch.__version__, 'CUDA:', torch.version.cuda, 'CXX11 ABI:', torch._C._GLIBCXX_USE_CXX11_ABI)"
@@ -32,9 +32,9 @@ cd /root/nunchaku-unofficial
 git config --global --add safe.directory /root/nunchaku-unofficial
 
 # Step 3: Configure build environment
-export PATH=/usr/local/cuda-13.4/bin:/root/fa314/bin:/root/.local/bin:$PATH
-export CUDA_HOME=/usr/local/cuda-13.4
-export CUDA_PATH=/usr/local/cuda-13.4
+export PATH="/usr/local/cuda-13.5/bin:/root/fa314/bin:/root/.local/bin:$PATH"
+export CUDA_HOME=/usr/local/cuda-13.5
+export CUDA_PATH=/usr/local/cuda-13.5
 export TORCH_CUDA_ARCH_LIST="7.5;8.0;8.6;8.9;9.0;10.0;12.0;12.1"
 export MAX_JOBS=5
 export NUNCHAKU_INSTALL_MODE=ALL

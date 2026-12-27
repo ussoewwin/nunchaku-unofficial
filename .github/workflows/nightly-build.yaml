@@ -76,12 +76,9 @@ jobs:
     if: needs.tag.outputs.need_build == 'true' && github.repository == 'nunchux-ai/nunchaku'
     strategy:
       matrix:
-        python: ["3.10", "3.11", "3.12", "3.13"]
-        torch: ["2.8", "2.9", "2.10", "pre"]
-        cuda: ["12.8", "13.0"]
-        exclude:
-          - torch: "2.8"
-            cuda: "13.0"
+        python: ["3.13", "3.14"]
+        torch: ["2.16", "pre"]
+        cuda: ["13.5"]
     steps:
       - name: Checkout to the tag
         uses: actions/checkout@v4
@@ -117,12 +114,9 @@ jobs:
     if: needs.tag.outputs.need_build == 'true' && github.repository == 'nunchux-ai/nunchaku'
     strategy:
       matrix:
-        python: ["3.10", "3.11", "3.12", "3.13"]
-        torch: ["2.8", "2.9", "2.10", "pre"]
-        cuda: ["12.8", "13.0"]
-        exclude:
-          - torch: "2.8"
-            cuda: "13.0"
+        python: ["3.13", "3.14"]
+        torch: ["2.16", "pre"]
+        cuda: ["13.5"]
     steps:
       - name: Checkout to the tag
         uses: actions/checkout@v4

@@ -476,12 +476,11 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
         encoder_hidden_states_mask: torch.Tensor = None,
         timestep: torch.LongTensor = None,
         img_shapes: Optional[List[Tuple[int, int, int]]] = None,
-        txt_seq_lens: Optional[List[int]] = None,
         guidance: torch.Tensor = None,
         attention_kwargs: Optional[Dict[str, Any]] = None,
         controlnet_block_samples=None,
-        return_dict: bool = True,
         additional_t_cond=None,
+        return_dict: bool = True,
     ) -> Union[torch.Tensor, Transformer2DModelOutput]:
         """
         Forward pass for the Nunchaku QwenImage transformer model with ControlNet support.
@@ -498,8 +497,6 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
             Timestep for temporal embedding.
         img_shapes : list of tuple, optional
             Image shapes for rotary embedding.
-        txt_seq_lens : list of int, optional
-            Text sequence lengths (diffusers 0.36 style; used when given).
         guidance : torch.Tensor, optional
             Guidance tensor (for classifier-free guidance).
         attention_kwargs : dict, optional
@@ -538,7 +535,6 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
         text_seq_len, _, encoder_hidden_states_mask = compute_text_seq_len_from_mask(
             encoder_hidden_states, encoder_hidden_states_mask
         )
-        rope_text_lens = txt_seq_lens if txt_seq_lens is not None else text_seq_len
 
         if guidance is not None:
             guidance = guidance.to(hidden_states.dtype) * 1000
@@ -555,7 +551,7 @@ class NunchakuQwenImageTransformer2DModel(QwenImageTransformer2DModel, NunchakuM
                 else self.time_text_embed(timestep, guidance, hidden_states)
             )
 
-        image_rotary_emb = qwen_rope_embed(self.pos_embed, img_shapes, rope_text_lens, hidden_states.device)
+        image_rotary_emb = qwen_rope_embed(self.pos_embed, img_shapes, text_seq_len, hidden_states.device)
 
         compute_stream = torch.cuda.current_stream()
         if self.offload:

@@ -26,7 +26,7 @@ jobs:
         run: |
           which python
           echo "Setting up Python with Conda"
-          conda create -n nunchaku-docs python=3.12 -y
+          conda create -n nunchaku-docs python=3.13 -y
       - name: Install dependencies
         run: |
           source $(conda info --base)/etc/profile.d/conda.sh

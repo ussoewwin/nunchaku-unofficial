@@ -105,15 +105,11 @@ class NunchakuModelLoaderMixin:
                 "local_dir": kwargs.get("local_dir", None),
                 "user_agent": kwargs.get("user_agent", None),
                 "force_download": kwargs.get("force_download", False),
-                "proxies": kwargs.get("proxies", None),
                 "etag_timeout": kwargs.get("etag_timeout", constants.DEFAULT_ETAG_TIMEOUT),
                 "token": kwargs.get("token", None),
                 "local_files_only": kwargs.get("local_files_only", None),
                 "headers": kwargs.get("headers", None),
                 "endpoint": kwargs.get("endpoint", None),
-                "resume_download": kwargs.get("resume_download", None),
-                "force_filename": kwargs.get("force_filename", None),
-                "local_dir_use_symlinks": kwargs.get("local_dir_use_symlinks", "auto"),
             }
             unquantized_part_path = hf_hub_download(
                 repo_id=str(pretrained_model_name_or_path), filename="unquantized_layers.safetensors", **download_kwargs

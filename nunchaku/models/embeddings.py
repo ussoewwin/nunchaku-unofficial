@@ -3,10 +3,8 @@ Embedding layers for Nunchaku.
 """
 
 import torch
-from packaging.version import Version
 from torch import nn
 
-from .._compat import diffusers
 
 
 def rope(pos: torch.Tensor, dim: int, theta: int) -> torch.Tensor:
@@ -91,8 +89,7 @@ class NunchakuFluxPosEmbed(nn.Module):
         - B: batch size
         - n_axes: number of spatial axes
         """
-        if Version(diffusers.__version__) >= Version("0.31.0"):
-            ids = ids[None, ...]
+        ids = ids[None, ...]
         n_axes = ids.shape[-1]
         emb = torch.cat([rope(ids[..., i], self.axes_dim[i], self.theta) for i in range(n_axes)], dim=-3)
         return emb.unsqueeze(1)

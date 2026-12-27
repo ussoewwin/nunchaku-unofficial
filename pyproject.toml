@@ -13,46 +13,43 @@ include-package-data = true
 
 [project]
 name = "nunchaku"
-requires-python = ">=3.10"
+requires-python = ">=3.13"
 
 classifiers = [
   "Programming Language :: Python :: 3 :: Only",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
-  "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
 ]
 dynamic = [ "version" ]
 dependencies = [
-  "accelerate>=1.9",
-  "diffusers>=0.36",
+  "accelerate>=1.16",
+  "diffusers>=0.43",
   "einops",
-  "huggingface-hub>=0.34",
-  "peft>=0.17",
+  "huggingface-hub>=2.8",
+  "peft>=0.22",
   "protobuf",
   "sentencepiece",
-  "torchvision>=0.20",
-  "transformers>=4.54",
+  "torchvision>=0.30",
+  "transformers>=5.27.1",
 ]
 optional-dependencies.ci = [
-  "accelerate==1.9",
-  "cache-dit==1.1.9",
+  "accelerate==1.16.0",
+  "cache-dit==1.5.11",
   "controlnet-aux==0.0.10",
-  "datasets==3.6",
-  "diffusers==0.36",
-  "facexlib==0.3",
-  "huggingface-hub==0.34",
+  "datasets==5.2.0",
+  "diffusers==0.43.0",
+  "facexlib==0.3.0",
+  "huggingface-hub==2.8.0",
   "image-gen-aux @ git+https://github.com/asomoza/image_gen_aux.git@e08ae3d",
-  "insightface==0.7.3",
-  "onnxruntime==1.22.1",
-  "opencv-python==4.11.0.86",
-  "peft==0.17",
-  "pytest==8.4.2",
-  "pytest-rerunfailures==16.0.1",
-  "timm==1.0.19",
-  "torchmetrics==1.8",
-  "transformers==4.55.2",
+  "insightface==2.2",
+  "onnxruntime==1.32.0",
+  "opencv-python==5.1.0.95",
+  "peft==0.22.0",
+  "pytest==9.2.0",
+  "pytest-rerunfailures==16.7",
+  "timm==1.0.32",
+  "torchmetrics==1.9.0",
+  "transformers==5.27.1",
 ]
 
 optional-dependencies.demo = [
@@ -62,9 +59,9 @@ optional-dependencies.demo = [
   "spaces",
 ]
 optional-dependencies.dev = [
-  "cache-dit>=1.1.9",
+  "cache-dit>=1.5.11",
   "controlnet-aux",
-  "datasets<4",
+  "datasets>=5.2",
   "facexlib",
   "image-gen-aux @ git+https://github.com/asomoza/image_gen_aux.git",
   "insightface",
