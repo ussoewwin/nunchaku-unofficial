@@ -1,4 +1,6 @@
 #include "gemm_w4a4_launch.cuh"
+#include <stdexcept>
+#include <string>
 
 namespace nunchaku::kernels {
 
@@ -348,10 +350,22 @@ void GEMM_W4A4_Launch<GEMMConfig_W4A4_FP16, false>::gemm_w4a4(
         assert(norm_q.valid());
         assert(norm_k.valid());
         // assert(isTypeMatch<half_t>(rotary_emb.scalar_type()));
-        assert(rotary_emb.scalar_type() == Tensor::FP32);
-        assert(rotary_emb.ndims() == 3);
-        assert(rotary_emb.shape[0] * rotary_emb.shape[1] == M);
-        assert(rotary_emb.shape[2] == Epilogues::EpilogueRMSNormRope::HEAD_DIM);
+        if (rotary_emb.scalar_type() != Tensor::FP32 || rotary_emb.ndims() != 3
+            || rotary_emb.shape[0] * rotary_emb.shape[1] != M
+            || (rotary_emb.ndims() == 3 && rotary_emb.shape[2] != Epilogues::EpilogueRMSNormRope::HEAD_DIM)) {
+            std::string rot_dims;
+            for (size_t d = 0; d < rotary_emb.ndims(); ++d) {
+                if (d > 0) {
+                    rot_dims += ", ";
+                }
+                rot_dims += std::to_string(rotary_emb.shape[d]);
+            }
+            throw std::runtime_error(
+                "gemm_w4a4: invalid rotary_emb for RMSNorm-RoPE epilogue (got shape [" + rot_dims
+                + "], expected 3D float32 with shape[0] * shape[1] == " + std::to_string(M) + " and shape[2] == "
+                + std::to_string(Epilogues::EpilogueRMSNormRope::HEAD_DIM)
+                + "). Note: with batch size > 1, rotary embeddings padded per sequence item do not match the flattened padded token dimension.");
+        }
 
         // assert(rotary_emb.numel() == M * GEMM::EpilogueQKVProj::HEAD_DIM / 2 *
         // GEMM::EpilogueQKVProj::ROTARY_EMB_NUM_ELEMENTS); launch_lora.template operator()<typename

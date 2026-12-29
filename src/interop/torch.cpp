@@ -18,6 +18,9 @@ static To int_cast(Ti x) {
 }
 
 Tensor from_torch(at::Tensor input) {
+    if (!input.is_contiguous()) {
+        input = input.contiguous();
+    }
     Tensor result;
 
     const int ndims = int_cast<int>(input.ndimension());
@@ -48,12 +51,13 @@ Tensor from_torch(at::Tensor input) {
 }
 
 at::Tensor to_torch(Tensor input, bool inplace) {
-    assert(input.is_contiguous());
-
     std::vector<int64_t> shape;
+    std::vector<int64_t> strides;
     for (size_t i = 0; i < input.ndims(); i++) {
         shape.push_back(input.size(i));
+        strides.push_back(static_cast<int64_t>(input.stride(i)));
     }
+    const bool contiguous = input.is_contiguous();
 
     static const std::map<Tensor::ScalarType, at::ScalarType> mapType = {
         {Tensor::INT8, at::ScalarType::Byte},
@@ -77,10 +81,18 @@ at::Tensor to_torch(Tensor input, bool inplace) {
     at::Tensor result;
 
     if (inplace) {
-        result = torch::from_blob(input.data_ptr(), at::IntArrayRef(shape), opts);
+        result = contiguous ? torch::from_blob(input.data_ptr(), at::IntArrayRef(shape), opts)
+                            : torch::from_blob(input.data_ptr(), at::IntArrayRef(shape), at::IntArrayRef(strides), opts);
     } else {
         result = at::empty(at::IntArrayRef(shape), opts);
-        from_torch(result).copy_(input);
+        if (contiguous) {
+            from_torch(result).copy_(input);
+        } else {
+            at::Tensor view =
+                torch::from_blob(input.data_ptr(), at::IntArrayRef(shape), at::IntArrayRef(strides), opts);
+            result.copy_(view);
+            Tensor::synchronizeDevice();
+        }
     }
 
     return result;

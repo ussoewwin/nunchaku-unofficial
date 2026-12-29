@@ -158,18 +158,24 @@ def patch_scale_key(transformer_from_config: nn.Module, state_dict_from_checkpoi
     state_dict = transformer_from_config.state_dict()
     for k in state_dict.keys():
         if k not in state_dict_from_checkpoint:
+            if k.endswith(".wtscale"):
+                continue
             assert ".wcscales" in k
             state_dict_from_checkpoint[k] = torch.ones_like(state_dict[k])
 
     for n, m in transformer_from_config.named_modules():
         if isinstance(m, SVDQW4A4Linear):
             if m.wtscale is not None:
-                m.wtscale = state_dict_from_checkpoint.pop(f"{n}.wtscale", 1.0)
+                val = state_dict_from_checkpoint.get(f"{n}.wtscale", 1.0)
+                if val is not None:
+                    m.wtscale = float(val.item() if torch.is_tensor(val) else val)
 
 
 def convert_fp16(transformer_from_config: nn.Module, state_dict_from_checkpoint: dict):
     state_dict = transformer_from_config.state_dict()
     for k in state_dict.keys():
+        if k not in state_dict_from_checkpoint:
+            continue
         if state_dict[k].dtype != state_dict_from_checkpoint[k].dtype:
             assert (
                 state_dict[k].dtype == torch.float16 and state_dict_from_checkpoint[k].dtype == torch.bfloat16

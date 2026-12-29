@@ -308,13 +308,14 @@ def check_hardware_compatibility(quantization_config: dict, device: str | torch.
     if sm in ["120", "121"]:  # you can only use the fp4 models
         if quantization_config["weight"]["dtype"] != "fp4_e2m1_all":
             raise ValueError('Please use "fp4" quantization for Blackwell GPUs. ')
-    elif sm in ["75", "80", "86", "89"]:
+    elif sm in ["75", "80", "86", "89", "90"]:
         if quantization_config["weight"]["dtype"] != "int4":
-            raise ValueError('Please use "int4" quantization for Turing, Ampere and Ada GPUs. ')
+            raise ValueError('Please use "int4" quantization for Turing, Ampere, Ada and Hopper GPUs. ')
     else:
         raise ValueError(
-            f"Unsupported GPU architecture {sm} due to the lack of 4-bit tensorcores. "
-            "Please use a Turing, Ampere, Ada or Blackwell GPU for this quantization configuration."
+            f"Unsupported GPU architecture {sm} for this quantization configuration. "
+            'Use "int4" quantization on Turing, Ampere, Ada and Hopper GPUs (SM 7.5, 8.0, 8.6, 8.9, 9.0), '
+            'or "fp4" quantization on Blackwell GPUs (SM 12.0, 12.1).'
         )
 
 

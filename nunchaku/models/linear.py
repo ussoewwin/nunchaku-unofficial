@@ -280,6 +280,31 @@ class SVDQW4A4Linear(nn.Module):
         )
         return output
 
+    def _save_to_state_dict(self, destination: dict, prefix: str, keep_vars: bool) -> None:
+        super()._save_to_state_dict(destination, prefix, keep_vars)
+        if self.wtscale is not None:
+            value = self.wtscale.detach() if torch.is_tensor(self.wtscale) else torch.tensor([float(self.wtscale)])
+            destination[prefix + "wtscale"] = value.to(device="cpu", dtype=torch.bfloat16).reshape(1)
+
+    def _load_from_state_dict(
+        self,
+        state_dict: dict,
+        prefix: str,
+        local_metadata: dict,
+        strict: bool,
+        missing_keys: list,
+        unexpected_keys: list,
+        error_msgs: list,
+    ) -> None:
+        key = prefix + "wtscale"
+        if key in state_dict:
+            val = state_dict.pop(key)
+            if self.wtscale is not None:
+                self.wtscale = float(val.item() if torch.is_tensor(val) else val)
+        super()._load_from_state_dict(
+            state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs
+        )
+
     def __repr__(self):
         return (
             f"SVDQW4A4Linear(in_features={self.in_features}, out_features={self.out_features}, "
