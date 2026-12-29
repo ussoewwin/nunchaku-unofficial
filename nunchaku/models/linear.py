@@ -284,7 +284,9 @@ class SVDQW4A4Linear(nn.Module):
         super()._save_to_state_dict(destination, prefix, keep_vars)
         if self.wtscale is not None:
             value = self.wtscale.detach() if torch.is_tensor(self.wtscale) else torch.tensor([float(self.wtscale)])
-            destination[prefix + "wtscale"] = value.to(device="cpu", dtype=torch.bfloat16).reshape(1)
+            value = value.to(device="cpu", dtype=torch.bfloat16).reshape(1)
+            if float(value.item()) != 1.0:
+                destination[prefix + "wtscale"] = value
 
     def _load_from_state_dict(
         self,
