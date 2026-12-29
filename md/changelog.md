@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.1.post2] - 2026-12-29
+
+**Bumped version to 1.3.1.post2** and fixed tensor-interop, `cast` bounds, rotary-embedding error handling and `wtscale` persistence bugs identified from upstream issue review.
+
+- Fixed `cast_kernel` out-of-bounds reads and writes for element counts that are not a multiple of the block size by adding bounds guards and a scalar tail path (#963).
+- Fixed non-contiguous tensor handling in torch interop: `from_torch` materializes non-contiguous inputs via `.contiguous()`, and `to_torch` converts non-contiguous internal tensors through a strided `from_blob` view and copy instead of aborting on `assert`, locking the non-contiguous source buffer with `Tensor::lockBuffer`.
+- Changed `gemm_w4a4` `rotary_emb` validation to raise a Python `RuntimeError` containing the received and expected shapes instead of a C++ `assert` that aborted the process (#932).
+- Fixed `wtscale` persistence for NVFP4 `SVDQW4A4Linear`: non-default `wtscale` values are saved and loaded as BF16 shape `[1]` via `_save_to_state_dict` and `_load_from_state_dict`, and `patch_scale_key` reads `wtscale` non-destructively while tolerating missing `wtscale` keys (#862).
+- Fixed plugin compatibility with the ComfyUI-nunchaku `NunchakuQwenImage` loader by omitting default `wtscale` (`1.0`) values from `state_dict()` so strict checkpoint key validation passes for checkpoints that omit `wtscale` on some layers, while still preserving non-default values.
+- Fixed `check_hardware_compatibility` to accept `sm_90` (Hopper) for INT4 quantization while leaving `sm_100` unchanged (#950).
+
+Release notes: [v1.3.1.post2](https://github.com/ussoewwin/nunchaku-unofficial/releases/tag/v1.3.1.post2)
+
 ## [1.3.1.post1] - 2026-12-27
 
 **Bumped version to 1.3.1.post1** and dropped legacy dependency shims for the latest dependency stack (Python 3.13+ / latest PyTorch / CUDA 13.5 / diffusers 0.43).
