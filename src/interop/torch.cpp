@@ -91,7 +91,7 @@ at::Tensor to_torch(Tensor input, bool inplace) {
             at::Tensor view =
                 torch::from_blob(input.data_ptr(), at::IntArrayRef(shape), at::IntArrayRef(strides), opts);
             result.copy_(view);
-            Tensor::synchronizeDevice();
+            Tensor::lockBuffer(input.buffer, getCurrentCUDAStream());
         }
     }
 

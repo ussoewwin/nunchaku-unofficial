@@ -299,7 +299,7 @@ class SVDQW4A4Linear(nn.Module):
         key = prefix + "wtscale"
         if key in state_dict:
             val = state_dict.pop(key)
-            if self.wtscale is not None:
+            if self.wtscale is not None and val is not None:
                 self.wtscale = float(val.item() if torch.is_tensor(val) else val)
         super()._load_from_state_dict(
             state_dict, prefix, local_metadata, strict, missing_keys, unexpected_keys, error_msgs
